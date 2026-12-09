@@ -1,14 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://flowlens.dev/schemas/flowlens.v2.schema.json",
-  "title": "FlowLens Analysis v2",
+  "title": "FlowLens Investigation Report",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "version",
     "issue",
-    "analysis",
-    "flows"
+    "investigation",
+    "nodes",
+    "relationships"
   ],
   "properties": {
     "version": {
@@ -27,134 +28,209 @@
         }
       }
     },
-    "analysis": {
+    "investigation": {
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "name",
         "summary"
       ],
       "properties": {
-        "repository": {
-          "type": "string"
-        },
-        "revision": {
-          "type": "string"
+        "name": {
+          "type": "string",
+          "minLength": 1
         },
         "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
           "type": "string",
           "minLength": 1
         }
       }
     },
-    "flows": {
+    "nodes": {
       "type": "array",
       "minItems": 1,
       "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "name",
-          "type",
-          "description",
-          "entryNodeIds",
-          "nodes",
-          "edges"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "type": {
-            "enum": [
-              "original",
-              "suggestion"
-            ]
-          },
-          "description": {
-            "type": "string",
-            "minLength": 1
-          },
-          "entryNodeIds": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "nodes": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "$ref": "#/$defs/node"
-            }
-          },
-          "edges": {
-            "type": "array",
-            "items": {
-              "$ref": "#/$defs/edge"
-            }
-          },
-          "basedOnFlowId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "conclusion": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "level",
-              "summary",
-              "evidence"
-            ],
-            "properties": {
-              "level": {
-                "enum": [
-                  "inconclusive",
-                  "potential_issues",
-                  "likely_root_cause",
-                  "confirmed_mismatch"
-                ]
-              },
-              "summary": {
-                "type": "string",
-                "minLength": 1
-              },
-              "evidence": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "nodeId"
-                  ],
-                  "properties": {
-                    "nodeId": {
-                      "type": "string",
-                      "minLength": 1
-                    }
-                  }
-                }
-              },
-              "remainingQuestions": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
+        "$ref": "#/$defs/node"
+      }
+    },
+    "relationships": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relationship"
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    },
+    "remainingQuestions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
       }
     }
   },
   "$defs": {
+    "node": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "title",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "subheader": {
+              "type": "string",
+              "minLength": 1
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/contentBlock"
+              }
+            },
+            "kind": {
+              "const": "primary"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/source"
+              }
+            },
+            "impacts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/impact"
+              }
+            },
+            "expectedBehavior": {
+              "type": "string",
+              "minLength": 1
+            },
+            "observedBehavior": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "title",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "subheader": {
+              "type": "string",
+              "minLength": 1
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/contentBlock"
+              }
+            },
+            "kind": {
+              "const": "influencing"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/source"
+              }
+            },
+            "impacts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/impact"
+              }
+            },
+            "responsibility": {
+              "type": "string",
+              "minLength": 1
+            },
+            "executionScenarios": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "title",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "subheader": {
+              "type": "string",
+              "minLength": 1
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/contentBlock"
+              }
+            },
+            "kind": {
+              "const": "knowledge"
+            },
+            "references": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/reference"
+              }
+            }
+          }
+        }
+      ]
+    },
     "source": {
       "type": "object",
       "additionalProperties": false,
@@ -180,7 +256,30 @@
         }
       }
     },
-    "content": {
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "url"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^https?://[^\\s]+$"
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "contentBlock": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -192,11 +291,11 @@
           "type": "string",
           "minLength": 1
         },
-        "title": {
+        "text": {
           "type": "string",
           "minLength": 1
         },
-        "text": {
+        "title": {
           "type": "string",
           "minLength": 1
         },
@@ -252,59 +351,23 @@
         }
       }
     },
-    "node": {
+    "relationship": {
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "id",
-        "title"
-      ],
-      "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1
-        },
-        "kind": {
-          "type": "string",
-          "minLength": 1
-        },
-        "sequence": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "subheader": {
-          "type": "string",
-          "minLength": 1
-        },
-        "source": {
-          "$ref": "#/$defs/source"
-        },
-        "content": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/content"
-          }
-        },
-        "impacts": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/impact"
-          }
-        }
-      }
-    },
-    "edge": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
+        "kind",
         "source",
         "target"
       ],
       "properties": {
+        "kind": {
+          "enum": [
+            "influence",
+            "knowledge",
+            "implementation",
+            "relatedKnowledge"
+          ]
+        },
         "source": {
           "type": "string",
           "minLength": 1
@@ -313,15 +376,40 @@
           "type": "string",
           "minLength": 1
         },
-        "label": {
-          "type": "string"
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1
         },
-        "kind": {
+        "status": {
           "enum": [
-            "branch",
-            "retry",
-            "async"
+            "hypothesis",
+            "supported",
+            "uncertain"
           ]
+        },
+        "nodeIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
         }
       }
     }

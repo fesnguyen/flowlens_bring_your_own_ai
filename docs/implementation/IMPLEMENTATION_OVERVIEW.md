@@ -1,7 +1,7 @@
 # FlowLens — Implementation Overview
 
 **Authority:** Level 4 — Implementation Authority  
-**Parent:** `../PROJECT_OVERVIEW.md`, `../features/FEATURE_OVERVIEW.md`
+**Parent:** [Project Overview](../PROJECT_OVERVIEW.md), [Features Overview](../features/FEATURES_OVERVIEW.md)
 
 ## 1. Purpose
 

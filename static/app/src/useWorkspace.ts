@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ResolverDefinitions, WorkspaceResult } from '../../../src/definitions';
 import {
-  defaultPreference, jsonBytes, maxImportPayloadBytes, summarizeFlow, validateInstruction,
-  type FlowSummary, type InstructionPreference, type SavedFlow,
+  availableInvestigationName, defaultPreference, jsonBytes, maxImportPayloadBytes, summarizeInvestigation, validateInstruction,
+  type InvestigationSummary, type InstructionPreference, type SavedInvestigation,
 } from '../../../shared/workspace';
-import { toInspection } from '../../../shared/inspection';
 import { parseInspection } from '../../../shared/import_inspection';
-import { appendFlows } from './inspection/flow_collection';
 import { mockInspection } from './mockInspection';
 
 type WorkspaceApi = {
@@ -23,26 +21,29 @@ function unwrap<T>(result: WorkspaceResult<T>): T {
 
 /** The standalone preview exercises the viewer using fictional data and in-memory edits. */
 function previewApi(): WorkspaceApi {
-  let flows = appendFlows([], toInspection(mockInspection), 0);
-  let nextKey = flows.length;
+  let savedReports: SavedInvestigation[] = [{ id: '0', report: mockInspection }];
+  let nextKey = 1;
   let preference = defaultPreference;
-  const saved = ({ key, flow, analysis }: (typeof flows)[number]): SavedFlow => ({ id: String(key), flow, analysis });
-  const list = () => flows.map(flow => summarizeFlow(saved(flow)));
+  const list = () => savedReports.map(summarizeInvestigation);
   return {
     listIssueFlows: async () => ok({ issueKey: mockInspection.issue.key, flows: list() }),
     getIssueFlow: async ({ id }) => {
-      const entry = flows.find(item => String(item.key) === id);
-      return entry ? ok(saved(entry)) : { ok: false, message: 'This flow is no longer available.' };
+      const entry = savedReports.find(item => item.id === id);
+      return entry ? ok(entry) : { ok: false, message: 'This investigation is no longer available.' };
     },
     importIssueAnalysis: async ({ text }) => {
-      const inspection = parseInspection(text);
-      const first = flows.length;
-      flows = appendFlows(flows, inspection, nextKey);
-      nextKey += inspection.flows.length;
-      return ok({ flows: list(), first: saved(flows[first]), addedCount: inspection.flows.length });
+      try {
+        const report = parseInspection(text, mockInspection.issue.key);
+        const name = availableInvestigationName(report.investigation.name, list());
+        const saved = { id: String(nextKey++), report: { ...report, investigation: { ...report.investigation, name } } };
+        savedReports = [...savedReports, saved];
+        return ok({ flows: list(), saved });
+      } catch (error) {
+        return { ok: false, message: errorMessage(error, 'Could not read this report.') };
+      }
     },
     deleteIssueFlow: async ({ id }) => {
-      flows = flows.filter(item => String(item.key) !== id);
+      savedReports = savedReports.filter(item => item.id !== id);
       return ok(list());
     },
     getCustomInstruction: async () => ok(preference),
@@ -67,7 +68,7 @@ async function connect(preview: boolean): Promise<WorkspaceApi> {
   };
 }
 
-type Detail = { id: string; saved?: SavedFlow; error?: string };
+type Detail = { id: string; saved?: SavedInvestigation; error?: string };
 type Notice = { message: string; error?: boolean; reload?: boolean };
 
 function errorMessage(error: unknown, fallback: string) {
@@ -79,7 +80,7 @@ export function useWorkspace(preview: boolean) {
   const [api, setApi] = useState<WorkspaceApi>();
   const [connectionAttempt, setConnectionAttempt] = useState(0);
   const [issueKey, setIssueKey] = useState<string>();
-  const [flows, setFlows] = useState<FlowSummary[]>([]);
+  const [flows, setFlows] = useState<InvestigationSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string>();
   const [detail, setDetail] = useState<Detail>();
@@ -106,7 +107,7 @@ export function useWorkspace(preview: boolean) {
     return () => { active = false; };
   }, [preview, connectionAttempt]);
 
-  const openFlow = useCallback(async (id?: string, saved?: SavedFlow) => {
+  const openFlow = useCallback(async (id?: string, saved?: SavedInvestigation) => {
     const request = ++detailRequest.current;
     activeId.current = id;
     setDetail(id ? { id, saved } : undefined);
@@ -116,7 +117,7 @@ export function useWorkspace(preview: boolean) {
       if (detailRequest.current === request) setDetail({ id, saved: next });
     } catch (error) {
       if (detailRequest.current === request) {
-        setDetail({ id, error: errorMessage(error, 'Could not load this flow.') });
+        setDetail({ id, error: errorMessage(error, 'Could not load this investigation.') });
       }
     }
   }, [api]);
@@ -139,7 +140,7 @@ export function useWorkspace(preview: boolean) {
       setIssueKey(undefined);
       setFlows([]);
       void openFlow();
-      setListError(errorMessage(error, 'Could not load saved flows. Try again.'));
+      setListError(errorMessage(error, 'Could not load saved investigations. Try again.'));
     } finally {
       setLoading(false);
     }
@@ -180,22 +181,22 @@ export function useWorkspace(preview: boolean) {
     setMutation('import');
     setNotice(undefined);
     try {
-      if (file.size > maxImportPayloadBytes) throw new Error('The file exceeds 450 KB. Split the analysis into smaller files.');
+      if (file.size > maxImportPayloadBytes) throw new Error('The file exceeds 450 KB. Reduce the report size.');
       const text = await file.text();
       if (jsonBytes({ text }) > maxImportPayloadBytes) {
-        throw new Error('The analysis exceeds the 450 KB request limit. Split it into smaller files.');
+        throw new Error('The report exceeds the 450 KB request limit. Reduce the report size.');
       }
       let response;
       try {
         response = await api.importIssueAnalysis({ text });
       } catch {
-        setNotice({ message: 'Could not confirm the import. Reload saved flows before trying again.', error: true, reload: true });
+        setNotice({ message: 'Could not confirm the import. Reload saved investigations before trying again.', error: true, reload: true });
         return;
       }
       const next = unwrap(response);
       setFlows(next.flows);
-      void openFlow(next.first.id, next.first);
-      setNotice({ message: `Saved ${next.addedCount} ${next.addedCount === 1 ? 'flow' : 'flows'} to this issue.` });
+      void openFlow(next.saved.id, next.saved);
+      setNotice({ message: 'Investigation saved to this issue.' });
       return true;
     } catch (error) {
       setNotice({ message: errorMessage(error, 'Could not read this file. Try selecting it again.'), error: true, reload: true });
@@ -214,11 +215,11 @@ export function useWorkspace(preview: boolean) {
       const next = unwrap(await api.deleteIssueFlow({ id }));
       setFlows(next);
       if (!next.some(item => item.id === activeId.current)) void openFlow(next[0]?.id);
-      setNotice({ message: 'Flow removed from this issue.' });
+      setNotice({ message: 'Investigation removed from this issue.' });
       return true;
     } catch (error) {
       setNotice({
-        message: errorMessage(error, 'Could not confirm removal. Reload saved flows and try again.'),
+        message: errorMessage(error, 'Could not confirm removal. Reload saved investigations and try again.'),
         error: true, reload: true,
       });
       return false;

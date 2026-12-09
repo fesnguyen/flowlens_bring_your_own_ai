@@ -161,10 +161,10 @@ On the installed Jira development site:
 3. Verify the React interface loads.
 4. Verify Forge Bridge obtains Jira context.
 5. Verify the current issue key is available.
-6. Verify the panel loads saved flows for the issue.
-7. Import a v1 or v2 analysis, reload Jira, and verify the saved diagram and its impact highlights.
+6. Verify the panel loads saved investigations for the issue.
+7. Import a version 2 investigation report, reload Jira, and verify the saved diagram and its impact highlights.
 8. Change and save the custom instruction, open another issue as the same user, and verify the saved text. Then verify a second account starts with its own preference.
-9. Remove one saved flow and reload to verify the other flows remain available.
+9. Remove one saved investigation and reload to verify the other investigations remain available.
 
 The persistence feature adds the `storage:app` scope and the Custom Entity Store definition. After deploying to development for the first time with these changes, upgrade the existing development installation with `forge install --upgrade --environment development`.
 Inspect logs for unexpected errors.
@@ -173,7 +173,7 @@ A successful local build does not replace testing inside Jira.
 
 ### Feature verification
 
-For the current app, exercise authorized Jira context and both request delivery actions, valid and invalid v1/v2 imports, additive saves, duplicate names, issue isolation, and legacy execution graphs and evidence. For the planned format, use the verification cases in [Investigation Context Builder](implementation/INVESTIGATION_CONTEXT_BUILDER.md), [Schema and Validation](implementation/JSON_SCHEMA_VALIDATION.md), [Import and Export Pipeline](implementation/IMPORT_PIPELINE.md), and [UI Design](implementation/UI_DESIGN.md).
+Exercise authorized Jira context and both request delivery actions, valid and invalid version 2 imports, additive saves, duplicate names, issue isolation, shared nodes, and evidence inspection. See [Investigation Context Builder](implementation/INVESTIGATION_CONTEXT_BUILDER.md), [Schema and Validation](implementation/JSON_SCHEMA_VALIDATION.md), [Import and Export Pipeline](implementation/IMPORT_PIPELINE.md), and [UI Design](implementation/UI_DESIGN.md).
 
 ## 7. Debugging
 
@@ -227,7 +227,7 @@ forge deploy --verbose
 | Forge bundling fails | Root TypeScript configuration |
 | Panel missing in Jira | Installation, manifest module |
 | Import fails | JSON validation and resolver logs |
-| Saved flows missing | Issue scoping and storage operations |
+| Saved investigations missing | Issue scoping and storage operations |
 
 ## 8. Deployment
 

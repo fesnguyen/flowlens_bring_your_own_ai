@@ -43,61 +43,42 @@ const issue = { tenant: 'tenant-1', issueId: '101', issueKey: 'FL-1' };
 const user = { tenant: issue.tenant, accountId: 'account-1' };
 
 function analysis(key = issue.issueKey): Investigation {
-  return {
-    version: 2,
-    issue: { key },
-    analysis: { summary: 'Check audio output' },
-    flows: [
-      {
-        id: 'audio', name: 'Audio', type: 'original', description: 'Play audio',
-        entryNodeIds: ['start'],
-        nodes: [
-          { id: 'start', title: 'Load device', sequence: 0,
-            impacts: [{ nodeId: 'play', relationship: 'consumer', consequence: 'Sound changes', reason: 'Uses the device' }] },
-          { id: 'play', title: 'Play audio', content: [{ type: 'code', text: ' device.play()\n' }] },
-        ],
-        edges: [{ source: 'start', target: 'play', label: 'Device available', kind: 'branch' }],
-      },
-    ],
-  };
+  const input = structuredClone(mockInspection);
+  return { ...input, issue: { key }, investigation: { ...input.investigation, name: 'Audio' } };
 }
 
-test('saved v2 flows reload by stable issue ID and preserve graph evidence and suggestion links', async () => {
+test('a saved report reloads as a single investigation by stable Jira issue ID', async () => {
   const store = new TransactionStore();
   const input = analysis();
-  input.flows.push({ ...input.flows[0], id: 'proposal', type: 'suggestion', basedOnFlowId: 'audio' });
   const imported = await investigationStorage(store).import(issue, JSON.stringify(input));
   const reopened = investigationStorage(store);
   const renamedIssue = { ...issue, issueKey: 'NEW-1' };
-  const flows = await reopened.list(renamedIssue);
-  assert.deepEqual(flows.map(flow => flow.name), ['Audio', 'Audio (0)']);
-  assert.equal(flows[0].id, imported.first.id);
-  const saved = await reopened.get(renamedIssue, flows[0].id);
-  assert.deepEqual(saved, imported.first);
-  assert.deepEqual(saved.flow.edges, input.flows[0].edges);
-  assert.deepEqual(saved.flow.nodes[0].impacts, input.flows[0].nodes[0].impacts);
-  const proposed = await reopened.get(renamedIssue, flows[1].id);
-  assert.equal(proposed.basedOnId, imported.first.id);
-  assert.equal(proposed.flow.basedOnFlowId, 'audio');
-
-  assert.deepEqual(await reopened.remove(renamedIssue, saved.id), [flows[1]]);
-  assert.deepEqual(await reopened.remove(renamedIssue, saved.id), [flows[1]]);
-  assert.deepEqual(await reopened.list(renamedIssue), [flows[1]]);
+  const reports = await reopened.list(renamedIssue);
+  assert.deepEqual(reports, [{ id: imported.saved.id, name: 'Audio' }]);
+  const saved = await reopened.get(renamedIssue, reports[0].id);
+  assert.deepEqual(saved, imported.saved);
+  assert.deepEqual(saved.report, input);
+  assert.deepEqual(await reopened.remove(renamedIssue, saved.id), []);
+  assert.deepEqual(await reopened.remove(renamedIssue, saved.id), []);
   await assert.rejects(reopened.get(renamedIssue, saved.id), /no longer available/);
-  assert.deepEqual(await reopened.get(renamedIssue, proposed.id), proposed);
 });
 
-test('saved v1 flow reloads with its numbered code and findings', async () => {
+test('incompatible stored records remain intact and cannot be read or removed as investigations', async () => {
   const store = new TransactionStore();
-  const imported = await investigationStorage(store).import(
-    { ...issue, issueKey: mockInspection.issue.key }, JSON.stringify(mockInspection),
-  );
-  const saved = await investigationStorage(store).get(issue, imported.first.id);
-  const original = mockInspection.flows[0].nodes.find(node => node.code?.length && node.findings?.length);
-  assert.ok(original);
-  const node = saved.flow.nodes.find(node => node.id === original.id);
-  assert.deepEqual(node?.content[0], { format: 'legacyCode', blocks: original.code });
-  assert.deepEqual(node?.content[1], { format: 'legacyFinding', finding: original.findings?.[0] });
+  const service = investigationStorage(store);
+  const { saved } = await service.import(issue, JSON.stringify(analysis()));
+  const key = [...store.records.keys()].find(key => key.endsWith(':' + saved.id));
+  assert.ok(key);
+  const incompatible = { revision: 'existing', data: { id: saved.id, unrecognizedGraph: {} } };
+  store.records.set(key, incompatible);
+
+  await assert.rejects(service.get(issue, saved.id), /incompatible.*preserved/);
+  await assert.rejects(service.remove(issue, saved.id), /incompatible.*preserved/);
+  assert.equal(store.writes, 1);
+  assert.deepEqual(store.records.get(key), incompatible);
+  await service.import(issue, JSON.stringify(analysis()));
+  assert.deepEqual((await service.list(issue)).map(item => item.name), ['Audio', 'Audio (0)']);
+  assert.deepEqual(store.records.get(key), incompatible);
 });
 
 test('concurrent imports retry using the latest names and concurrent removal preserves additions', async () => {
@@ -108,11 +89,11 @@ test('concurrent imports retry using the latest names and concurrent removal pre
   const [added] = await Promise.all([first.import(issue, file), second.import(issue, file)]);
   assert.ok(store.conflicts > 0);
   assert.deepEqual((await first.list(issue)).map(flow => flow.name), ['Audio', 'Audio (0)']);
-  await Promise.all([first.remove(issue, added.first.id), second.import(issue, file)]);
+  await Promise.all([first.remove(issue, added.saved.id), second.import(issue, file)]);
   const remaining = await first.list(issue);
   assert.equal(remaining.length, 2);
   assert.equal(new Set(remaining.map(flow => flow.name)).size, 2);
-  assert.ok(remaining.every(flow => flow.id !== added.first.id));
+  assert.ok(remaining.every(flow => flow.id !== added.saved.id));
   for (const flow of remaining) assert.equal((await first.get(issue, flow.id)).id, flow.id);
 });
 
@@ -121,15 +102,15 @@ test('failed transactions expose no partial graphs or deleted records and are no
   const service = investigationStorage(store);
   const input = analysis();
   const baseline = await service.import(issue, JSON.stringify(input));
-  input.flows.push({ ...input.flows[0], id: 'extra', name: 'Extra' });
+  input.investigation.name = 'Extra';
   store.failures = 1;
   await assert.rejects(service.import(issue, JSON.stringify(input)), /rejected after staging/);
   assert.equal(store.records.size, 2);
   assert.deepEqual(await service.list(issue), baseline.flows);
 
   store.failures = 1;
-  await assert.rejects(service.remove(issue, baseline.first.id), /rejected after staging/);
-  assert.deepEqual(await service.get(issue, baseline.first.id), baseline.first);
+  await assert.rejects(service.remove(issue, baseline.saved.id), /rejected after staging/);
+  assert.deepEqual(await service.get(issue, baseline.saved.id), baseline.saved);
   assert.deepEqual(await service.list(issue), baseline.flows);
   assert.equal(store.writes, 1);
 });
@@ -141,14 +122,12 @@ test('invalid payloads, references, versions and storage limits fail before any 
   await assert.rejects(service.import(issue, '{'), /not valid JSON/);
   await assert.rejects(service.import(issue, JSON.stringify({ ...input, version: 3 })), /Unsupported/);
   await assert.rejects(service.import(issue, JSON.stringify(analysis('OTHER-1'))), /belongs to OTHER-1/);
-  input.flows[0].nodes[0].impacts![0].nodeId = 'missing';
+  input.relationships[0].target = 'missing';
   await assert.rejects(service.import(issue, JSON.stringify(input)), /refers to missing node/);
-  input.flows[0].nodes[0].impacts = [];
-  input.flows[0].nodes[1].content = [{ type: 'code', text: 'x'.repeat(230 * 1024) }];
+  input.relationships[0].target = 'playback';
+  input.nodes[0].content = [{ type: 'code', text: 'x'.repeat(230 * 1024) }];
   await assert.rejects(service.import(issue, JSON.stringify(input)), /220 KiB/);
   await assert.rejects(service.import(issue, 'x'.repeat(450_001)), /450 KB/);
-  input.flows = Array.from({ length: 25 }, (_, index) => ({ ...analysis().flows[0], id: String(index) }));
-  await assert.rejects(service.import(issue, JSON.stringify(input)), /24 flows/);
   assert.equal(store.writes, 0);
 });
 
@@ -189,7 +168,7 @@ test('resolver derives tenant, issue and account scope and checks Jira permissio
   const context = { cloudId: issue.tenant, accountId: 'u1', extension: { issue: { id: issue.issueId } } };
   const first = await resolver.import(context, JSON.stringify(analysis()));
   assert.ok(first.ok);
-  const { id } = first.value.first;
+  const { id } = first.value.saved;
   const otherIssue = { ...context, extension: { issue: { id: '102' } } };
   const otherTenant = { ...context, cloudId: 'tenant-2' };
   for (const other of [otherIssue, otherTenant]) {

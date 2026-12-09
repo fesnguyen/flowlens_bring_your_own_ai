@@ -1,4 +1,4 @@
-import type { FlowSummary, InstructionPreference, SavedFlow } from '../shared/workspace';
+import type { InvestigationSummary, InstructionPreference, SavedInvestigation } from '../shared/workspace';
 import type { InspectionIssueContext } from '../static/app/src/inspection/issue_context';
 
 export type IssueAttachment = { id: string; filename: string; size?: number };
@@ -20,10 +20,10 @@ export type WorkspaceResult<T> = ResolverFailure | { ok: true; value: T };
 
 // Type-only contract shared with the frontend; no backend code enters its bundle.
 export type ResolverDefinitions = {
-  listIssueFlows: () => WorkspaceResult<{ issueKey: string; flows: FlowSummary[] }>;
-  getIssueFlow: (args: { id: string }) => WorkspaceResult<SavedFlow>;
-  importIssueAnalysis: (args: { text: string }) => WorkspaceResult<{ flows: FlowSummary[]; first: SavedFlow; addedCount: number }>;
-  deleteIssueFlow: (args: { id: string }) => WorkspaceResult<FlowSummary[]>;
+  listIssueFlows: () => WorkspaceResult<{ issueKey: string; flows: InvestigationSummary[] }>;
+  getIssueFlow: (args: { id: string }) => WorkspaceResult<SavedInvestigation>;
+  importIssueAnalysis: (args: { text: string }) => WorkspaceResult<{ flows: InvestigationSummary[]; saved: SavedInvestigation }>;
+  deleteIssueFlow: (args: { id: string }) => WorkspaceResult<InvestigationSummary[]>;
   getCustomInstruction: () => WorkspaceResult<InstructionPreference>;
   saveCustomInstruction: (args: InstructionPreference) => WorkspaceResult<InstructionPreference>;
   getInspectionIssue: (args: { includeAttachments: boolean }) => IssueResult;

@@ -2,7 +2,7 @@
 import { roleContext } from './context/role';
 import { issueAnalysisContext } from './context/issue_analysis';
 import { repositoryInvestigationContext } from './context/repository_investigation';
-import { executionFlowsContext } from './context/execution_flows';
+import { investigationMapContext } from './context/investigation_map';
 import { problemDetectionContext } from './context/problem_detection';
 import { recommendationsContext } from './context/recommendations';
 import { evidenceRulesContext } from './context/evidence_rules';
@@ -11,7 +11,7 @@ import { outputRulesContext } from './context/output_rules';
 import { renderIssueContext, type InspectionIssueContext } from './issue_context';
 
 /**
- * General inspection instructions in execution order.
+ * General investigation instructions in reading order.
  *
  * Each section owns its content. The builder is responsible only
  * for assembling the sections into a single instruction document.
@@ -20,7 +20,7 @@ const sections = [
   roleContext,
   issueAnalysisContext,
   repositoryInvestigationContext,
-  executionFlowsContext,
+  investigationMapContext,
   problemDetectionContext,
   recommendationsContext,
   evidenceRulesContext,
