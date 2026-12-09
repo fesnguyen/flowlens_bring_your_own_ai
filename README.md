@@ -1,8 +1,10 @@
 # FlowLens — Bring Your Own AI
 
-FlowLens helps developers investigate issues, understand relevant system behavior, and assess the potential impact of changes using their own AI. Jira Cloud is the initial integration, built with Atlassian Forge for Codegeist 2026.
+FlowLens is an output-centered technical investigation workspace for Jira. It helps developers bring their own AI to research domain knowledge, inspect source code and organize evidence around the outputs that matter to an issue. Jira Cloud is the initial integration, built with Atlassian Forge for Codegeist 2026.
 
-The product direction is documented in [Project Overview](docs/PROJECT_OVERVIEW.md), [Flow Visualization](docs/features/FLOW_VISUALIZATION.md), and [Analysis Schema](docs/features/ANALYSIS_SCHEMA.md). FlowLens imports both v1 and v2 analyses and generates v2 requests. New nodes support ordered content, optional source references, and relative-impact highlighting. Imported flows are saved per Jira issue. The optional custom instruction is saved per user on the Jira site. Direct source navigation and saved-flow JSON export are deferred.
+Start with the [Project Overview](docs/PROJECT_OVERVIEW.md) and [Features Overview](docs/features/FEATURES_OVERVIEW.md). The [Forge Architecture](docs/FORGE_ARCHITECTURE.md) links to implementation specifications, and the [Development Guide](docs/DEVELOPMENT.md) covers setup and smoke testing.
+
+The current app copies or packages v2 inspection requests, imports v1 and v2 analyses, and displays execution graphs, evidence and potential impact. Forge saves flows per Jira issue and a private custom instruction per user and site. The output-centered report format, knowledge nodes and saved report JSON export are planned.
 
 ## Environment
 
@@ -23,8 +25,8 @@ settings and dependency build-script decisions; there are no workspace subpackag
 React 18 satisfies the peer requirements of Forge Bridge's Atlaskit dependencies.
 Vite's built-in TSX transform keeps the build minimal; the React refresh plugin is
 omitted to avoid its prerelease transitive dependencies. Refresh the panel after edits.
-No Jira API requests are made, so no scopes, external egress permissions, or direct
-`@forge/api` dependency are needed.
+The manifest declares `read:jira-work` for authorized Jira reads and `storage:app`
+for the Custom Entity Store.
 
 ## Install and check
 
@@ -49,42 +51,19 @@ assets, `node_modules`, and local secrets are ignored by Git.
 
 ## Register, deploy, and install
 
-**Registration is pending:** this bootstrap has no registered `app.id`. Lint and
-deployment cannot complete until it is supplied. No fabricated ID is committed.
+FlowLens is already registered. Use the app ID in `manifest.yml` and an Atlassian account with access to that registration.
 
-1. Run `forge login` on your machine and follow the interactive authentication
-   prompts. Keep tokens out of Git and do not paste them into project files.
-2. Check the [Atlassian developer console](https://developer.atlassian.com/console/myapps/)
-   for an existing FlowLens registration. If one exists, copy its registered app ARI
-   into `app.id` in `manifest.yml`; make sure your account has access. **Do not run
-   `forge register` again for that app.**
-3. Only if no registration exists, run the following once and complete any
-   Developer Space/account prompts. The CLI writes the real ID into the manifest:
+```sh
+forge login
+pnpm build
+pnpm lint
+pnpm deploy
+forge install --environment development --product jira --site YOUR-SITE.atlassian.net
+```
 
-   ```sh
-   forge register "FlowLens"
-   ```
+Replace `YOUR-SITE.atlassian.net` with your Jira Cloud development site. Use `forge install --upgrade --environment development --product jira --site YOUR-SITE.atlassian.net` for an existing installation when scopes or installation permissions change.
 
-4. Commit the resulting `app.id` on this branch so collaborators reuse the same app.
-   The app ID is an identifier, not a credential. Then run:
-
-   ```sh
-   pnpm build
-   pnpm lint
-   pnpm deploy
-   forge install --environment development --product jira --site YOUR-SITE.atlassian.net
-   ```
-
-   Replace `YOUR-SITE.atlassian.net` with your Jira Cloud test site. Installation
-   requires account/site permissions and may prompt for consent. `pnpm deploy`
-   rebuilds before deploying to the development environment. Later, use
-   `forge install --upgrade --environment development --product jira --site YOUR-SITE.atlassian.net`
-   when an installed app needs a manifest/permission upgrade.
-
-Open a Jira issue and select **FlowLens** in its Apps/action menu to show the panel.
-Confirm the product heading, Bridge connected status, current issue key (when
-present in the context), and **Hello from the FlowLens Forge resolver.** This is the
-required end-to-end smoke check; a local build alone does not prove Jira connectivity.
+Open a Jira issue and select **FlowLens** in its Apps menu. Verify the issue key, try **Copy Inspection Prompt**, and import and reload a supported analysis. See the [development smoke test](docs/DEVELOPMENT.md#end-to-end-smoke-test) for the full check.
 
 ## Local development
 
@@ -129,5 +108,3 @@ Manifest changes require redeployment and sometimes an installation upgrade.
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
-The investigation workspace uses Forge Custom Entity Store. See [Data Storage](docs/implementation/DATA_STORAGE.md) for ownership and size limits. Existing development installations need an upgrade for the new `storage:app` scope.
