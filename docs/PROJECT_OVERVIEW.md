@@ -1,277 +1,253 @@
-# FlowLens — Bring Your Own AI
+# FlowLens — Project Overview
 
-**Document:** PROJECT_OVERVIEW.md  
-**Authority:** Level 1 — Highest  
-**Status:** Product Source of Truth  
-**Repository:** https://github.com/fesnguyen/flowlens_bring_your_own_ai
+**Bring Your Own AI — Understand before you change.**
 
----
+## 1. Product Vision
 
-## 1. Project Vision
+FlowLens is an AI-assisted technical investigation workspace integrated into Jira that helps developers understand, investigate, and confidently resolve software issues.
 
-FlowLens (Bring Your Own AI) helps developers investigate an issue by mapping the relevant system behavior into an understandable, connected diagram. The objective is developer understanding and informed change decisions, not automatic bug fixing.
+Rather than relying on AI to identify the correct solution, FlowLens leverages AI's ability to research, learn, inspect, and analyze information to accelerate human understanding and engineering decisions.
 
-Jira Cloud is the initial integration and issue entry point; the investigation model is general-purpose and must not require Jira-specific concepts in every node.
+**The AI is the researcher. The developer is the decision-maker.**
 
-The developer brings an AI assistant with access to their code. The AI investigates and returns structured analysis. FlowLens validates and visualizes it. The developer verifies assumptions, understands relationships and relative impact, and chooses a solution.
+## 2. Problem Statement
 
-## 2. Core Philosophy
+When developers receive a Jira issue, much of their time is spent preparing to solve it:
 
-### Bring Your Own AI
+- Understanding the reported behavior and expected outcomes.
+- Researching relevant technologies, specifications, and domain knowledge.
+- Locating the source code responsible for the behavior.
+- Identifying components and conditions that influence the outcome.
+- Investigating potential problems and the consequences of changes.
 
-Users should be able to use their preferred AI assistant to investigate their own source code.
+AI can accelerate these activities, but its findings are often presented as lengthy, fragmented explanations or overly solution-oriented recommendations.
 
-FlowLens does not require users to connect their repositories or configure an AI provider inside the application.
+Furthermore, AI cannot always correctly identify the root cause of an issue.
 
-The user's AI assistant is responsible for inspecting the source code.
+FlowLens addresses this gap by making the investigation itself a valuable, structured, and reusable deliverable.
 
-FlowLens is responsible for preparing inspection instructions, accepting the results, and presenting them in a structured, understandable way.
+## 3. Technical Investigation Researcher
 
-### Evidence Over Assumptions
+FlowLens guides the developer's preferred AI to act as a Technical Investigation Researcher assigned to a Jira issue.
 
-Execution flows must be grounded in actual source code.
+The researcher is responsible for acquiring and organizing the knowledge a developer would otherwise need to investigate manually.
 
-Source references, file paths, line numbers and code snippets are optional investigation content, not universal node requirements. Source navigation is deferred. Never present an AI assertion as verified repository evidence.
+### 3.1. Issue Understanding
 
-AI-generated explanations must remain distinguishable from source-code evidence.
+- Understand the reported problem, requirements, and expected behavior.
+- Identify one or multiple target outputs relevant to the issue.
+- Identify missing information, assumptions, and uncertainties.
 
-Potential issues must be identified as findings or hypotheses, not automatically treated as confirmed bugs.
+### 3.2. Domain Knowledge Research
 
-### Simplicity and Speed
+- Research relevant technologies, frameworks, libraries, and platform behavior.
+- Identify technical specifications, constraints, mechanisms, and important considerations.
+- Prefer authoritative documentation and reliable technical sources.
+- Collect knowledge that helps developers understand and verify the implementation.
 
-The primary experience should require as few steps as possible.
+Domain research must remain relevant to the target outcomes rather than becoming a general technical tutorial.
 
-Avoid unnecessary configuration, manual workflow construction, and repeated data entry.
+### 3.3. Source Code Investigation
 
-Users should spend their time understanding code rather than operating the tool.
+- Locate the source code responsible for producing the target outputs.
+- Identify relevant files, classes, functions, configurations, and conditions.
+- Understand their responsibilities, execution scenarios, and relationships.
+- Explain how each relevant component influences the target outputs.
 
-## 3. Target Users
+The investigation scope is determined by relevance to the issue, not by repository size or an arbitrary number of files.
 
-FlowLens is intended for developers who need to understand unfamiliar or complex codebases.
+### 3.4. Technical Analysis
 
-Common situations include:
+- Compare actual implementation with expected behavior and relevant domain knowledge.
+- Identify suspicious behavior, inconsistencies, and potential problems.
+- Explain possible consequences of changing relevant components.
+- Distinguish verified findings from assumptions and preliminary hypotheses.
 
-- Investigating bugs reported in Jira.
-- Understanding existing business logic before implementing changes.
-- Reviewing execution paths across multiple files and functions.
-- Identifying conditions, edge cases, and potential failure points.
-- Onboarding into unfamiliar codebases.
-- Communicating technical findings with other developers.
+### 3.5. Knowledge Delivery
 
-## 4. Core User Workflow
+Organize the acquired knowledge, source code findings, relationships, and preliminary diagnostics into a structured investigation report that developers can easily navigate and verify.
 
-### Step 1 — Open a Jira Issue
+Identifying the root cause is desirable but is not a requirement for a successful investigation.
 
-The user opens an existing Jira issue and accesses FlowLens.
+## 4. Output-Centered Investigation Map
 
-FlowLens uses the issue's available context to prepare source-code inspection instructions.
+FlowLens visualizes the researcher's findings as an interactive investigation map centered around the outputs or behaviors relevant to the Jira issue.
 
-### Step 2 — Prepare the AI Inspection Request
+Unlike a conventional execution flow diagram, the investigation map emphasizes **what determines the outcome**, rather than simply what executes next.
 
-FlowLens provides two actions.
+### 4.1. Primary Nodes
 
-**Copy Inspection Prompt**
+Primary nodes represent the target outputs or behaviors that the developer needs to understand, investigate, or change.
 
-Copies a structured Markdown prompt containing:
+An investigation may contain one or multiple primary nodes, depending on the issue.
 
-- Relevant Jira issue information.
-- Issue description and available metadata.
-- Instructions for investigating the source code.
-- Requirements for execution-flow analysis.
-- The expected structured output format.
+A primary node may represent behavior produced by one or multiple source files or components.
 
-Attachments are excluded from this action.
+Its content may include:
 
-**Export Inspection Package**
-
-Produces a downloadable package containing the same inspection instructions and issue context, together with available issue attachments.
-
-The package should preserve useful evidence, including images and documents.
-
-Large images may be optimized when appropriate without losing information necessary for investigation.
-
-Both actions share the same core inspection instructions.
-
-Users may provide additional context directly to their preferred AI assistant.
-
-### Step 3 — Inspect Source Code Using External AI
-
-The user provides the inspection request to an AI assistant with access to the relevant source-code repository.
-
-The AI investigates the implementation and identifies relevant execution paths.
-
-The investigation should include:
-
-- Entry points and exit points.
+- Target output or behavior.
+- Expected and observed behavior.
+- Responsible implementation.
 - Relevant files, classes, and functions.
-- Function calls and execution order.
-- Conditional branches and alternative paths.
-- Error handling and important edge cases.
-- Potential issues and their supporting evidence.
+- Supporting evidence.
+- Preliminary findings and uncertainties.
 
-The AI returns a structured JSON file following the FlowLens analysis contract.
+Primary nodes serve as the central investigation targets.
 
-A single JSON file may contain multiple named execution flows.
+### 4.2. Influencing Nodes
 
-### Step 4 — Import the Analysis
+Influencing nodes represent implementation components that directly or indirectly affect a primary node's outcome.
 
-The user imports the generated JSON into FlowLens.
+These may include:
 
-FlowLens validates the analysis and presents the available execution flows for the current Jira issue.
+- Source files.
+- Classes and functions.
+- Configuration and settings.
+- State and data.
+- Execution conditions.
+- External service interactions.
 
-Users can import additional flows without automatically replacing existing ones.
+Each influencing node should explain:
 
-Each flow is independently manageable.
+- Its responsibility.
+- Where its implementation is located.
+- When and under what conditions it executes.
+- How it influences the target output.
+- Relevant code and supporting evidence.
+- Potential warnings or suspicious behavior, when identified.
+- Possible impact if its behavior changes.
 
-Users must be able to view and remove individual flows, including incorrect or outdated analyses.
+An influencing node does not need to contain a defect to be relevant to the investigation.
 
-### Step 5 — Explore Execution Flows
+### 4.3. Knowledge Nodes
 
-The user selects an execution flow and explores its interactive diagram.
+Knowledge nodes represent relevant technical knowledge that helps developers understand and evaluate the target behavior.
 
-The diagram should make execution order and relationships between code components easy to understand.
+These may include:
 
-Users should be able to identify:
+- Platform specifications.
+- Framework and library behavior.
+- Technical mechanisms.
+- API contracts.
+- Platform restrictions and limitations.
+- Domain-specific concepts.
+- Important implementation considerations.
 
-- Where execution begins.
-- Which functions or methods are involved.
-- How execution moves between nodes.
-- Which conditions determine different paths.
-- Where execution ends or fails.
-- Which parts of the implementation may contain problems.
+For example, an Android audio investigation may include knowledge about audio attributes, volume streams, audio focus, and platform restrictions.
 
-Each node should explain its responsibility and relevant behavior. Optional details may include code, evidence, warnings and relative impact; source navigation is deferred.
+Knowledge nodes should provide concise, relevant explanations and source references when available.
 
-## 5. Execution Flow Requirements
+They are independent investigation resources, not executable components or steps in an execution flow.
 
-### Multiple Named Flows
+### 4.4. Node Relationships
 
-One Jira issue may contain multiple execution flows.
+Relationships explain why a node is relevant to another node or target outcome.
 
-Each flow must have a meaningful name describing the behavior or scenario it represents.
+The investigation map supports the following conceptual relationships:
 
-For example, an authentication issue might contain:
+| Relationship | Meaning |
+|---|---|
+| Implementation influence | An implementation component affects a target output. |
+| Knowledge relevance | Technical knowledge helps explain or evaluate a target output. |
+| Implementation relationship | Relevant implementation components interact with or depend on each other. |
+| Related knowledge | Technical knowledge helps explain or evaluate a specific influencing node. |
 
-- User Login
-- Token Validation
-- Token Refresh
-- Authentication Error Handling
+Influencing nodes and knowledge nodes can independently connect to primary nodes.
 
-A single imported JSON file may contain several flows.
+A node may be relevant to multiple primary nodes without requiring duplicate content.
 
-Additional imports may contribute new flows to the same issue.
+Related knowledge relationships are optional soft links between influencing nodes and knowledge nodes.
 
-### Nodes and Connections
+These soft links provide additional context without implying execution order or implementation dependency.
 
-An execution flow consists of connected nodes.
+### 4.5. Visualization Principles
 
-Nodes represent meaningful execution steps, such as function calls, conditions, important operations, and outcomes.
+- Primary nodes are visually distinguishable as investigation targets.
+- Influencing nodes and knowledge nodes have distinct visual identities.
+- Relationships communicate relevance and influence rather than imposing a universal execution sequence.
+- Developers can explore each node independently.
+- Secondary relationships should not unnecessarily clutter the primary investigation map.
+- Optional related knowledge links can be exposed through node selection and node details.
+- Execution sequences may be included when useful but are not the organizing principle of the investigation.
 
-Connections represent execution relationships, including conditional branches.
+The visualization should help developers quickly understand the overall situation before examining individual implementation details.
 
-The diagram must communicate actual execution logic rather than merely listing related functions.
+## 5. Preliminary Diagnostics
 
-### Flexible Investigation Nodes
+FlowLens encourages AI to identify potential problems discovered during research and source code investigation.
 
-Each node has an identifier, a header/title, an optional subheader/short responsibility, and optional ordered additional-information blocks. The AI may supply explanations, conditions, code, diagnostics, warnings, scenarios, and change considerations. The format must accommodate diverse user AI instructions without requiring every possible content type.
+Preliminary diagnostics may include:
 
-Nodes can represent files, functions, components, decisions, operations, or outcomes. Relationships and execution order are explicit; do not confuse an execution edge with proof of change impact. A diagram should cover all identifiable relevant parts of the investigated behavior, while distinguishing confirmed relationships from hypotheses.
+- Confirmed implementation mismatches.
+- Suspicious code behavior.
+- Potential root causes.
+- Conflicting assumptions.
+- Technical limitations.
+- Missing safeguards.
+- Areas requiring further verification.
 
-Source references and code navigation are optional and deferred; do not require them to import or display a node.
+Diagnostics should be attached to the relevant investigation nodes whenever possible.
 
-### Relative Impact
+They must clearly distinguish evidence-supported findings from hypotheses.
 
-When a developer considers changing a node, optional impact analysis identifies potentially affected nodes, relationship types (such as caller, dependency, shared state or downstream behavior), reasons, and recommended verification. An impact can exist without a direct execution edge. Impacts are AI assessments unless independently verified.
+Recommendations and proposed solutions are optional and must not overshadow the primary purpose of delivering investigation knowledge.
 
-### Potential Issues
+## 6. User Workflow
 
-Potential problems should be associated with the relevant execution nodes.
+1. A developer opens a Jira issue.
+2. FlowLens prepares investigation instructions, Jira context, and the structured output contract.
+3. The developer provides these materials to their preferred AI.
+4. The AI identifies target outcomes and researches relevant domain knowledge.
+5. The AI investigates the source code and identifies influencing components.
+6. The AI analyzes relationships, evidence, and potential problems.
+7. The AI delivers a structured investigation report.
+8. The developer imports the report into FlowLens.
+9. FlowLens validates, visualizes, and preserves the investigation within Jira.
+10. The developer explores the findings, verifies the information, and makes informed engineering decisions.
 
-Each finding should explain the suspected problem and identify supporting source-code evidence.
+FlowLens does not directly perform AI research or modify the source code.
 
-FlowLens must distinguish between verified implementation behavior and AI-generated interpretations or hypotheses.
+## 7. Core Product Principles
 
-The user remains responsible for evaluating whether a potential issue is valid.
+| Principle | Meaning |
+|---|---|
+| Research First | Prioritize acquiring relevant knowledge and understanding before proposing solutions. |
+| Output-Centered | Organize investigations around the outcomes that matter to the issue. |
+| Knowledge-Enriched | Include relevant technical knowledge beyond the source repository. |
+| Evidence-Driven | Distinguish verified facts, interpretations, and hypotheses. |
+| Relevance-Driven | Include information because it contributes to understanding the issue. |
+| Human-Controlled | Developers retain responsibility for verification and engineering decisions. |
+| Bring Your Own AI | Developers choose their preferred AI and source code access environment. |
+| Jira-Native | Investigation knowledge remains connected to the original Jira issue. |
 
-## 6. Analysis Management
+## 8. Definition of Success
 
-Execution flows belong to the Jira issue being investigated.
+FlowLens succeeds when it reduces the time and effort developers need to understand an issue and make informed engineering decisions.
 
-Users should be able to:
+A successful investigation should help developers answer:
 
-- View all saved flows for an issue.
-- Select and explore individual flows.
-- Import additional analyses.
-- Remove individual flows.
-- Preserve existing flows unless replacement or deletion is explicitly requested.
+- What output or behavior am I investigating?
+- Where is that output produced?
+- What components and conditions influence it?
+- What technical knowledge do I need to understand it?
+- What evidence supports the investigation?
+- What looks suspicious or requires further verification?
+- What could be affected if I make a change?
 
-FlowLens should support analyses evolving over time without forcing users to regenerate or replace everything.
+Even when the AI cannot identify the root cause, the investigation should remain valuable by reducing the developer's research and exploration workload.
 
-The application should avoid unnecessary duplication and provide clear handling of invalid or incompatible analysis data.
+The ultimate measure of success is **developer investigation efficiency**, not AI problem-solving accuracy alone.
 
-## 7. Product Boundaries
+## 9. Product Positioning
 
-FlowLens is primarily a visualization and investigation tool.
+FlowLens is not primarily:
 
-The initial product does not require:
+- An automated bug detector.
+- An automated code fixer.
+- An AI coding agent.
+- A conventional execution flow visualizer.
+- A general-purpose technical knowledge base.
 
-- Built-in AI model execution.
-- AI provider API keys.
-- Direct source-code repository integration.
-- Automatic repository scanning.
-- Source-code modification.
-- Runtime debugging.
-- Full IDE functionality.
-- Manual construction of execution diagrams.
+FlowLens is a technical investigation workspace that transforms AI research into structured, navigable, and actionable engineering knowledge.
 
-These capabilities may be reconsidered in the future, but they are not necessary to deliver the core product value.
-
-## 8. Product Success Criteria
-
-FlowLens succeeds when a developer can:
-
-1. Open a Jira issue.
-2. Prepare an AI inspection request with minimal effort.
-3. Use their preferred AI assistant to investigate the actual source code.
-4. Import a structured analysis containing one or more execution flows.
-5. Understand the relevant execution paths through interactive diagrams.
-6. Review responsibilities, relationships, potential issues, and optional supporting evidence without constantly switching tools.
-7. Manage multiple analyses independently within the same issue.
-
-The experience should be straightforward, trustworthy, and useful even when the developer is unfamiliar with the codebase.
-
-## 9. Documentation Authority
-
-This document is the highest-level source of truth for FlowLens.
-
-It defines:
-
-- Product vision.
-- Core philosophy.
-- Target users.
-- Fundamental workflows.
-- Product requirements.
-- Product boundaries.
-
-Changes to implementation details must not automatically change this document.
-
-Update `PROJECT_OVERVIEW.md` only when the product vision, fundamental behavior, or scope changes.
-
-Lower-level documents define how these requirements are implemented.
-
-The documentation hierarchy is:
-
-1. **PROJECT_OVERVIEW.md** — Product vision and fundamental requirements.
-2. **FORGE_ARCHITECTURE.md** — Application architecture and technical responsibilities.
-3. **DEVELOPMENT.md** — Development environment, testing, debugging, and deployment.
-4. **Feature documentation** — Detailed feature contracts, behaviors, and implementation decisions.
-
-Lower-level documents must remain consistent with this overview.
-
-When documentation conflicts, the higher-level product requirements take precedence. Actual source code must still be inspected to establish current implementation behavior, and discrepancies must be resolved explicitly.
-
-## 10. Guiding Principle
-
-**FlowLens exists to help developers understand issues, relevant system behavior, and the potential impact of changes using their own AI.**
-
-Every product decision should support that goal.
+**FlowLens turns AI-powered technical research into interactive investigation maps inside Jira, helping developers understand complex issues faster and make confident engineering decisions.**
