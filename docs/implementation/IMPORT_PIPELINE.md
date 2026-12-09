@@ -1,7 +1,8 @@
 # Investigation Import and Export Pipeline
 
-**Authority:** Level 4 — Implementation Specification  
-**Parent:** [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md)
+**Authority:** Level 5 — Implementation Specification  
+**Parent:** [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md)  
+**Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
 ## Current implementation
 
@@ -19,9 +20,26 @@ See [Data Storage](DATA_STORAGE.md) for limits and concurrency.
 
 ## Target import
 
-Reuse the browser preflight, shared validator, trusted issue lookup, and atomic storage path. Dispatch on the schema version before normalization. For the successor format, persist the entire report as one saved map so its targets and shared nodes stay together. Allocate the saved UUID and unique display name within the revision-checked operation. Preserve report-local IDs, references and provenance. Continue the existing flow-per-record import for v1/v2.
+| Existing step | Required change |
+|---|---|
+| `useWorkspace.ts`, `importFile` | Keep file selection, size checks for the file and serialized `{ text }`, mutation locking, error feedback and reload handling. Feed the returned summary list and first saved record into the existing selection path once the resolver confirms the import. |
+| `src/index.ts`, `importIssueAnalysis` and `src/workspace_resolver.ts`, `workspaceResolver.import` | Retain the Bridge request with JSON text only. Derive Jira issue scope and current issue key from trusted Forge context and an authorized Jira read. Continue through the existing success or actionable error result. |
+| `src/investigation_storage.ts`, `investigationStorage.import` | Keep the server-side request limit and invoke `parseInspection(text, scope.issueKey)` before planning any writes. Prepare a whole successor report for persistence with one saved identity and its report-local references intact. Keep the current v1/v2 flow-per-record path and its batch limit. |
+| `src/investigation_storage.ts`, directory and record writes | Allocate the unique display name against the current directory under the same revision-checked transaction. Keep full-report and directory size checks, retry only known revision conflicts, and commit the directory and record together. |
+| `shared/workspace.ts`, `src/definitions.ts` and `useWorkspace.ts` | Extend the saved record and summary payloads so the panel can identify the record format, retrieve and remove by stable ID, and render accepted report data. Retain issue association, returned summaries, first saved record, and added count semantics. The standalone preview should continue to accept legacy fixtures and exercise new reports through the same validation contract. |
 
-Refresh the directory and open the returned record after commit. When delivery is ambiguous, reload the issue directory before retrying. See [Schema and Validation](JSON_SCHEMA_VALIDATION.md) for validation and [Forge API Contracts](FORGE_API_CONTRACTS.md) for the UI boundary.
+Preserve additive imports and the first free `(0)`-style name suffix, including repeat imports. A failed validation or rejected transaction must leave previous investigations available and create no partial item. If the server may have written the data and the result is unknown, prompt the developer to reload the saved list before retrying.
+
+### Decisions for review
+
+- **Stored compatibility.** Keep previously saved records readable and preserve their IDs, evidence and links. Evaluate recognizing the existing record shape and normalizing it at read time, or explicitly tagging new records while retaining the current decoder for existing rows. A stored-data migration requires a separate decision.
+- **Bridge naming.** Extend the existing typed methods or introduce investigation-named operations for the same scoped interactions. Confirm the choice with the frontend and resolver changes together. See [Forge API Contracts](FORGE_API_CONTRACTS.md) for operation shapes.
+
+### Acceptance checks
+
+- Import a report with multiple targets and shared nodes, reload it from the same Jira issue, and verify its full graph. Select and remove it through the existing controls. Other records stay available.
+- Reimport the same name to verify additive saves and suffixes. Verify the existing v1/v2 import, retrieval and removal behavior, including saved proposal associations where present.
+- Exercise invalid, unauthorized, oversized and concurrent requests. Verify that a rejected import leaves no partial record and that an unconfirmed write offers the existing reload path.
 
 ## Target saved report export
 

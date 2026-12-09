@@ -1,7 +1,8 @@
 # Investigation Context Builder
 
-**Authority:** Level 4 — Implementation Specification  
-**Parent:** [Investigation Context](../features/INVESTIGATION_CONTEXT.md)
+**Authority:** Level 5 — Implementation Specification  
+**Parent:** [Investigation Context](../features/INVESTIGATION_CONTEXT.md)  
+**Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
 ## Current implementation
 
@@ -120,12 +121,32 @@ The limits are 3 MiB per attachment, 50 attachment download attempts, and 25 MiB
 
 ## Target implementation
 
-Reuse the existing context builder and shared delivery actions. Replace the ordered research sections with the Technical Investigation Researcher role, issue and target identification, domain research with reliable references, source investigation, evidence and preliminary analysis, and report delivery. Move execution tracing into the source investigation guidance as a scenario-specific technique. Keep each requirement in one instruction section and maintain the section order in the builder.
+### Instruction sections
 
-Keep the foundation and saved preference in the instruction input. Treat normalized Jira content and attachment content as investigation data. Load the versioned schema accepted by the importer and ship the exact same schema with both delivery actions. Release the researcher guidance and the successor contract together so Copy and Package request a report the deployed importer accepts. Until that change, both actions continue to deliver v2.
+Keep the ordered section list in `static/app/src/inspection/context_builder.ts`. `buildGeneralContext` assembles the foundation and appends the quoted saved preference. Apply the following changes in `static/app/src/inspection/context/`.
+
+| Current module | Required change |
+|---|---|
+| `role.ts` | Assign the Technical Investigation Researcher role and make useful, verifiable investigation knowledge the goal. Keep repository access limits, evidence integrity, and the read-only investigation boundary. |
+| `issue_analysis.ts` | Separate observed and expected behavior, identify one or more target outputs, and turn gaps into explicit questions. |
+| `repository_investigation.ts` | Research relevant platform, framework, library, and API behavior with authoritative references and version caveats. Then locate the source responsible for each output and explain what influences it. Use calls, branches, retries, or asynchronous steps as evidence for particular scenarios. |
+| `execution_flows.ts` | Replace the execution-flow section in the assembly with guidance on composing primary, influencing, and knowledge nodes and linking them to the outputs. Keep relevant execution tracing in `repository_investigation.ts`. Retire the current section's entry-point, execution graph, and suggestion-flow requirements for new reports. |
+| `problem_detection.ts` | Compare implementation and domain findings with expected behavior. Capture warnings, counterevidence, uncertainties, and verification steps. A root-cause assessment is optional. |
+| `recommendations.ts` | Describe optional change impacts with report-local node references and evidence. Keep recommendations optional and remove the suggestion-flow instruction for new reports. |
+| `ui_guidance.ts` | Explain concise titles and category-specific details for the investigation map. Drop universal step numbering and execution-edge formatting rules from the report guidance. |
+| `output_rules.ts` | Require a downloadable JSON report using the supplied schema. Replace the v2-specific version, entry-node, and conclusion instructions with self-checks for node categories, source references, and relationship endpoints. |
+| `evidence_rules.ts` | Retain the existing rules for exact excerpts, source locations, and uncertainty. Direct domain-source citation guidance from the research section. |
+
+### Copy and package wiring
+
+In `useInspectionActions.ts`, keep `run` and its shared preparation path. Change the bundled schema supplied to `buildInspectionMaterials` when the importer accepts the successor contract. Deliver the new instruction sections and schema together. `buildCopyContext` still embeds the complete schema and `copyPrompt` still handles clipboard access and fallback. Package continues through `collectAttachments` and `buildInspectionPackage`. Update the package manifest's instruction version to identify the delivered foundation and continue reading the schema ID from the supplied asset.
+
+Reuse `renderIssueContext`, the Jira issue and attachment resolvers, `InstructionSettings`, and the existing ZIP entries, limits, and download behavior. Keep the preference below the foundation and keep issue text and attachments identified as investigation data. See [Schema and Validation](JSON_SCHEMA_VALIDATION.md) for the output contract.
 
 ## Verification
 
+- The assembled request identifies outputs, requires relevant domain research, and asks for evidence without requiring a root cause, a proposed solution, or a universal execution sequence.
+- A report produced from the delivered schema is accepted by the deployed importer. The package manifest identifies the delivered instruction and schema.
 - No issue context / unauthorized: show error; never copy a fabricated sample issue.
 - Partial Jira fields: include available data and mark missing values.
 - Clipboard blocked: selectable text fallback.
