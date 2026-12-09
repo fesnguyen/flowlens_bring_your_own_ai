@@ -1,7 +1,9 @@
 # Data Storage
 
-**Status:** Implemented with Forge Custom Entity Store.
-**Parents:** [Forge Architecture](../FORGE_ARCHITECTURE.md), [Analysis Schema](../features/ANALYSIS_SCHEMA.md)
+**Authority:** Level 4 — Implementation Specification  
+**Parent:** [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md)
+
+## Current implementation
 
 ## Ownership and records
 
@@ -36,4 +38,12 @@ Preference saves compare the revision loaded by the editor. Reset stores an empt
 
 The request and record limits reserve headroom beneath Forge's 500 KB frontend request and 240 KiB record limits. Code and evidence are never truncated. See the [invocation limits](https://developer.atlassian.com/platform/forge/limits-invocation/), [storage limits](https://developer.atlassian.com/platform/forge/limits-kvs-ce/), and [transaction reference](https://developer.atlassian.com/platform/forge/storage-reference/entities-transactions/).
 
-The standalone preview uses in-memory example flows and edits. Browser presets from the previous prototype are outside the Forge model. Saved-flow JSON export and support for larger records are deferred.
+The standalone preview uses in-memory example flows and edits.
+
+## Target implementation
+
+Keep Forge installation isolation, the trusted Jira cloud and stable issue IDs, the issue directory, and separately fetched records. Add a report record variant and summary discriminator alongside the legacy flow records. Interpret existing rows through the legacy read path so existing graphs remain accessible without a bulk rewrite.
+
+Store each output-centered report as a single record with its graph, provenance and stable UUID. Keep related nodes in the same record, using report-local IDs for relationships. Reuse the revision-checked transaction to add or remove a record and update its directory together. Enforce existing byte budgets before commit. For an oversized report, explain the applicable limit and reject it intact. Splitting a graph across storage records would require a separate design.
+
+Keep the existing account preference ownership, authorization and revision behavior. See [Import and Export Pipeline](IMPORT_PIPELINE.md) for serialization and [Forge API Contracts](FORGE_API_CONTRACTS.md) for access rules.

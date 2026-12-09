@@ -1,8 +1,6 @@
 # FlowLens — Development Guide
 
-**Authority:** Level 2 — Development Workflow  
-**Parent:** `docs/PROJECT_OVERVIEW.md`  
-**Related:** `FORGE_ARCHITECTURE.md`
+[Project Overview](PROJECT_OVERVIEW.md) · [Forge Architecture](FORGE_ARCHITECTURE.md)
 
 ## 1. Purpose
 
@@ -169,55 +167,13 @@ On the installed Jira development site:
 9. Remove one saved flow and reload to verify the other flows remain available.
 
 The persistence feature adds the `storage:app` scope and the Custom Entity Store definition. After deploying to development for the first time with these changes, upgrade the existing development installation with `forge install --upgrade --environment development`.
-7. Inspect logs for unexpected errors.
+Inspect logs for unexpected errors.
 
 A successful local build does not replace testing inside Jira.
 
-### Feature Testing
+### Feature verification
 
-As product features are implemented, tests should cover their business rules.
-
-**Inspection prompt**
-
-- Correct Jira metadata.
-- Proper Markdown formatting.
-- Inspection instructions included by default.
-- Attachments excluded from clipboard-only export.
-- Attachment handling in package export.
-
-**JSON import**
-
-- Valid JSON.
-- Invalid JSON.
-- Unsupported schema versions.
-- Multiple flows in one file.
-- Missing or invalid node references.
-- Invalid source-code segments.
-- Suggested flows and optional relationships.
-
-**Flow management**
-
-- Additive imports.
-- Existing flows preserved.
-- Duplicate-name suffixes `(0)`, `(1)`, etc.
-- Duplicate names within one import.
-- Repeated imports.
-- Concurrent imports.
-- Individual flow deletion.
-- Correct issue isolation.
-
-**Visualization**
-
-- Conditional branches.
-- Loops and retries.
-- Multiple entry points.
-- Exceptions and asynchronous transitions.
-- Code snippets with original line numbers.
-- Correct omitted-line indicators.
-- Original versus proposed code.
-- Investigation findings and conclusions.
-
-Automated tests should be introduced as implementation complexity grows.
+For the current app, exercise authorized Jira context and both request delivery actions, valid and invalid v1/v2 imports, additive saves, duplicate names, issue isolation, and legacy execution graphs and evidence. For the planned format, use the verification cases in [Investigation Context Builder](implementation/INVESTIGATION_CONTEXT_BUILDER.md), [Schema and Validation](implementation/JSON_SCHEMA_VALIDATION.md), [Import and Export Pipeline](implementation/IMPORT_PIPELINE.md), and [UI Design](implementation/UI_DESIGN.md).
 
 ## 7. Debugging
 
@@ -345,25 +301,9 @@ Comments should help developers follow execution from entry point through import
 
 ## 11. Documentation Maintenance
 
-Before implementation, inspect:
+Use the [Project Overview](PROJECT_OVERVIEW.md) for product direction and the [Features Overview](features/FEATURES_OVERVIEW.md) for feature boundaries and document hierarchy. Look up functional requirements in the linked feature specifications, and technical decisions in the implementation specifications indexed by [Forge Architecture](FORGE_ARCHITECTURE.md). Keep development and deployment procedures in this guide.
 
-1. `PROJECT_OVERVIEW.md` for product requirements.
-2. `FORGE_ARCHITECTURE.md` for architectural decisions.
-3. Relevant feature documents for detailed contracts.
-4. `DEVELOPMENT.md` for operational instructions.
-
-Update documentation according to the scope of the change.
-
-- Product vision or fundamental requirements → `PROJECT_OVERVIEW.md`.
-- Architecture and storage decisions → `FORGE_ARCHITECTURE.md`.
-- Development workflow → `DEVELOPMENT.md`.
-- JSON contract → `ANALYSIS_SCHEMA.md`.
-- Diagram behavior → `FLOW_VISUALIZATION.md`.
-- Prompt/export behavior → `INSPECTION_PROMPT.md`.
-
-Do not rewrite the project overview for ordinary implementation changes.
-
-When documentation and source code disagree, inspect the implementation, identify the discrepancy, and resolve it explicitly.
+When documentation and source code disagree, verify the current behavior in the source and identify the target behavior in the applicable specification.
 
 ## 12. Development Principles
 
