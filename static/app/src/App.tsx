@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle, ArrowDownToLine, Check, Copy, GitBranch, GitFork, LoaderCircle, Trash2, Upload, X,
 } from 'lucide-react';
-import { conclusionLabels, type Flow } from '../../../shared/inspection';
-import type { FlowSummary } from '../../../shared/workspace';
+import type { Investigation } from '../../../shared/inspection';
+import type { InvestigationSummary } from '../../../shared/workspace';
 import { FlowDiagram } from './FlowDiagram';
 import { InstructionSettings } from './InstructionSettings';
 import { NodeDetails } from './NodeDetails';
@@ -17,14 +17,14 @@ const inspectionActions = [
 ] as const;
 
 function FlowSelector({ flows, selected, onSelect, children }: {
-  flows: FlowSummary[];
+  flows: InvestigationSummary[];
   selected?: string;
   onSelect: (id: string) => void;
   children: React.ReactNode;
 }) {
   return (
-    <nav className="flow-selector" aria-label="Saved flows">
-      <div className="flow-sidebar-heading"><h2>Saved flows</h2><span>{flows.length}</span></div>
+    <nav className="flow-selector" aria-label="Saved investigations">
+      <div className="flow-sidebar-heading"><h2>Saved investigations</h2><span>{flows.length}</span></div>
       <ul className="flow-list">
         {flows.map(flow => (
           <li key={flow.id}>
@@ -32,16 +32,13 @@ function FlowSelector({ flows, selected, onSelect, children }: {
               <GitBranch size={15} aria-hidden="true" />
               <span className="flow-option-info">
                 <strong>{flow.name}</strong>
-                <span className={`flow-status ${flow.conclusion ?? ''}`}>
-                  {flow.conclusion ? conclusionLabels[flow.conclusion] : flow.type === 'suggestion' ? 'Suggested' : 'Original'}
-                </span>
               </span>
             </button>
           </li>
         ))}
       </ul>
       <div className="flow-select">
-        <label htmlFor="flow-choice">Saved flow</label>
+        <label htmlFor="flow-choice">Saved investigation</label>
         <select id="flow-choice" value={selected ?? flows[0].id} onChange={event => onSelect(event.currentTarget.value)}>
           {flows.map(flow => <option key={flow.id} value={flow.id}>{flow.name}</option>)}
         </select>
@@ -51,23 +48,25 @@ function FlowSelector({ flows, selected, onSelect, children }: {
   );
 }
 
-/** Present the AI conclusion with supporting nodes and questions in reading order. */
-function FlowConclusion({ flow }: { flow: Flow }) {
-  if (!flow.conclusion) return null;
-  const { level, summary, evidence, remainingQuestions } = flow.conclusion;
-  const evidenceNames = evidence.map(({ nodeId }) => flow.nodes.find(node => node.id === nodeId)?.title).filter(Boolean);
+function InvestigationSummarySection({ report }: { report: Investigation }) {
   return (
     <section className="flow-conclusion" aria-labelledby="conclusion-heading">
       <div className="conclusion-heading">
-        <h2 id="conclusion-heading">Investigation conclusion</h2>
-        <span className={`conclusion-status ${level}`}>{conclusionLabels[level]}</span>
+        <h2 id="conclusion-heading">Investigation summary</h2>
       </div>
-      <p>{summary}</p>
-      {(evidenceNames.length > 0 || Boolean(remainingQuestions?.length)) && (
+      <p>{report.investigation.summary}</p>
+      {report.diagnostics?.map((diagnostic, index) => (
+        <details className="conclusion-evidence" key={index}>
+          <summary>{diagnostic.summary}</summary>
+          {diagnostic.status && <p>AI assessment: {diagnostic.status}</p>}
+          {diagnostic.evidence && <p>{diagnostic.evidence}</p>}
+          {diagnostic.nodeIds?.map(id => <p key={id}>{report.nodes.find(node => node.id === id)?.title}</p>)}
+        </details>
+      ))}
+      {Boolean(report.remainingQuestions?.length) && (
         <details className="conclusion-evidence">
-          <summary>Supporting context</summary>
-          {evidenceNames.length > 0 && <p><strong>Evidence nodes:</strong> {evidenceNames.join(', ')}</p>}
-          {remainingQuestions?.map((question, index) => <p key={index}>{question}</p>)}
+          <summary>Remaining questions</summary>
+          <ul>{report.remainingQuestions?.map((question, index) => <li key={index}>{question}</li>)}</ul>
         </details>
       )}
     </section>
@@ -103,13 +102,11 @@ export default function App() {
   const actionTrigger = useRef<HTMLElement>();
   const inspector = useRef<HTMLElement>(null);
   const lastNodeButton = useRef<HTMLButtonElement>();
-  const flow = detail?.saved?.flow;
-  const provenance = detail?.saved?.analysis;
-  const basedOnId = detail?.saved?.basedOnId;
-  const original = flows.find(item => item.id === basedOnId);
-  const defaultNode = flow?.nodes.find(node => node.kind === 'operation' || node.kind === 'retry')?.id ?? flow?.entryNodeIds[0];
+  const report = detail?.saved?.report;
+  const provenance = report?.investigation;
+  const defaultNode = report?.nodes.find(node => node.kind === 'primary')?.id;
   const selectedId = selection && selection.flowId === detail?.id ? selection.nodeId : defaultNode;
-  const selectedNode = flow?.nodes.find(node => node.id === selectedId);
+  const selectedNode = report?.nodes.find(node => node.id === selectedId);
 
   const canInspect = Boolean(!preview && issueKey && preference && !workspace.preferenceLoading && !loading && !busy);
   const canImport = Boolean(issueKey && !loading && !mutation);
@@ -127,9 +124,9 @@ export default function App() {
     }
   }, [drawerOpen, selectedNode]);
 
-  const selectNode = useCallback((id: string, trigger: HTMLButtonElement) => {
+  const selectNode = useCallback((id: string, trigger?: HTMLButtonElement) => {
     if (!detail?.id) return;
-    lastNodeButton.current = trigger;
+    if (trigger) lastNodeButton.current = trigger;
     setSelection({ flowId: detail.id, nodeId: id });
     setDrawerOpen(true);
   }, [detail?.id]);
@@ -207,7 +204,7 @@ export default function App() {
           <span>{activeNotice.message}</span>
           {activeNotice.reload && (
             <button className="button button-quiet" type="button" disabled={Boolean(mutation)}
-              onClick={() => { resetNodeSelection(); void workspace.reload(); }}>Reload saved flows</button>
+              onClick={() => { resetNodeSelection(); void workspace.reload(); }}>Reload saved investigations</button>
           )}
           <button className="button icon-button button-quiet feedback-dismiss" type="button" aria-label="Dismiss flow message"
             onClick={workspace.dismissNotice}><X size={15} aria-hidden="true" /></button>
@@ -232,8 +229,8 @@ export default function App() {
         </div>
       )}
 
-      {/* Use the empty state only after the resolver has confirmed the issue has no saved flows. */}
-      {loading ? <LoadingState message="Loading saved flows…" />
+      {/* Use the empty state only after the resolver has confirmed the issue has no saved investigations. */}
+      {loading ? <LoadingState message="Loading saved investigations…" />
         : listError ? <ErrorState message={listError} onRetry={() => void workspace.reload()} />
           : !flows.length ? (
             <section className="empty-workspace" aria-labelledby="empty-heading">
@@ -252,8 +249,8 @@ export default function App() {
               <FlowSelector flows={flows} selected={detail?.id} onSelect={selectFlow}>
                 {detail?.id && (confirmRemoval === detail.id ? (
                   <div className="remove-confirmation">
-                    <p>Remove this analysis flow from the issue?</p>
-                    {removalError && <p className="error-text">Reload saved flows before retrying.</p>}
+                    <p>Remove this investigation from the issue?</p>
+                    {removalError && <p className="error-text">Reload saved investigations before retrying.</p>}
                     <div>
                       <button type="button" className="button" disabled={Boolean(mutation)}
                         onClick={() => setConfirmRemoval(undefined)}>Cancel</button>
@@ -267,21 +264,17 @@ export default function App() {
                 ) : (
                   <button type="button" className="button button-quiet remove-flow" disabled={Boolean(mutation)}
                     onClick={() => { setRemovalError(false); setConfirmRemoval(detail.id); }}>
-                    <Trash2 size={14} aria-hidden="true" /> Remove flow
+                    <Trash2 size={14} aria-hidden="true" /> Remove investigation
                   </button>
                 ))}
               </FlowSelector>
 
-              {flow ? (
+              {report ? (
                 <section className="flow-main" aria-labelledby="flow-title">
                   <div className="flow-heading">
                     <div className="flow-title">
-                      <h2 id="flow-title">{flow.name}</h2>
-                      <span className={`type-label ${flow.type}`}>{flow.type === 'original' ? 'Original' : 'Suggested'}</span>
+                      <h2 id="flow-title">{report.investigation.name}</h2>
                     </div>
-                    <p>{flow.description}</p>
-                    {original && <button type="button" className="button button-quiet original-link"
-                      onClick={() => selectFlow(original.id)}>Original flow: {original.name}</button>}
                     {(provenance?.repository || provenance?.revision) && (
                       <div className="flow-provenance" title={provenance.summary}>
                         {provenance.repository && <code>{provenance.repository}</code>}
@@ -290,8 +283,8 @@ export default function App() {
                       </div>
                     )}
                   </div>
-                  <FlowDiagram key={detail.id} flow={flow} selectedId={selectedId} onSelect={selectNode} />
-                  <FlowConclusion flow={flow} />
+                  <FlowDiagram key={detail.id} report={report} selectedId={selectedId} onSelect={selectNode} />
+                  <InvestigationSummarySection report={report} />
                 </section>
               ) : (
                 <section className="flow-main" aria-label="Investigation diagram">
@@ -304,7 +297,7 @@ export default function App() {
                 aria-labelledby="inspector-heading" onKeyDown={event => {
                   if (event.key === 'Escape' && selectedNode) closeDetails();
                 }}>
-                <NodeDetails node={selectedNode} flow={flow} onClose={closeDetails} />
+                <NodeDetails node={selectedNode} report={report} onClose={closeDetails} onSelect={selectNode} />
               </aside>
             </div>
           )}

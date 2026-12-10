@@ -3,33 +3,41 @@
 **Authority:** Level 3 — Feature Specification  
 **Parent:** [Features Overview](FEATURES_OVERVIEW.md)
 
-This is the conceptual contract for the target versioned JSON report. An investigation includes Jira issue association, a descriptive name and summary, optional repository and revision provenance, nodes and their relationships. Each node has a unique report-local ID, a meaningful title and a category. A report has at least one primary node.
+The version 2 [JSON Schema](../../shared/flowlens.schema.json) is the authoritative field contract. Each file describes one investigation and all its targets.
 
-## Nodes
+## Report fields
 
-| Category | Meaning and content |
+| Field | Requirement |
 |---|---|
-| **Primary** | A target output or behavior the developer needs to understand. Capture the expected and observed behavior where known, the responsible implementation across one or more files or components, and relevant findings or gaps. |
-| **Influencing** | An implementation component that directly or indirectly affects one or more targets. Describe its responsibility, implementation location where known, execution scenarios or conditions, and the effect on each connected target. Components may include code, configuration, state, data and external interactions. |
-| **Knowledge** | Technical knowledge that helps explain or evaluate one or more targets. Describe the relevant specification, mechanism, limitation or consideration and cite authoritative sources where available. Record version or applicability caveats when material. |
+| `version` | Required, integer value `2`. |
+| `issue` | Required object with Jira issue `key`. |
+| `investigation` | Required object with `name` and `summary`. `repository` and `revision` are optional. |
+| `nodes` | Required array with at least one primary target. Each node requires a unique report-local `id`, `title`, and `kind`. |
+| `relationships` | Required array. It may be empty for a report with only primary nodes. |
+| `diagnostics` | Optional array of preliminary findings. Each item requires `summary` and may provide `status`, `nodeIds`, and `evidence`. |
+| `remainingQuestions` | Optional array of questions or verification gaps. |
 
-Allow readable detail blocks and structured references so authors can provide evidence appropriate to each node. Code evidence can include exact excerpts, paths, symbols and original line ranges. Knowledge evidence can include links, document titles and relevant version or section information. Mark omitted code and keep excerpts distinguishable from summaries.
+## Node fields
+
+Every category can include a `subheader` and ordered `content` blocks. A block requires `type` and `text` and may provide `title`, `status`, and `source`. Use blocks for exact excerpts, warnings, findings, evidence, uncertainties, or scenario-specific traces. Label omissions and distinguish excerpts from summaries.
+
+| `kind` | Responsibility | Additional optional fields |
+|---|---|---|
+| `primary` | Target outcome or behavior and its responsible implementation. | `expectedBehavior`, `observedBehavior`, `sources`, `impacts` |
+| `influencing` | Implementation component and its effect on a target. | `responsibility`, `executionScenarios`, `sources`, `impacts` |
+| `knowledge` | Relevant specification, mechanism, constraint, or consideration. | `references` |
+
+`sources` contains implementation locations. A source requires `file` and may provide `symbol`, `startLine`, and `endLine`. A knowledge reference requires `title` and an HTTP(S) `url`, with optional `context` for version or applicability. An impact requires `nodeId`, `relationship`, `consequence`, and `reason`, with optional `verification`, `status`, and `evidence`. Diagnostic and impact status values are `hypothesis`, `supported`, and `uncertain`.
 
 ## Relationships
 
-| Relationship | Endpoints | Meaning |
-|---|---|---|
-| Implementation influence | Influencing → Primary | Explains how a component affects the target output. |
-| Knowledge relevance | Knowledge → Primary | Explains how the knowledge helps understand or evaluate the target. |
-| Implementation relationship | Influencing → Influencing | Records a meaningful interaction or dependency such as a call, a shared state access or a data handoff. Describe direction when the evidence establishes it. |
-| Related knowledge | Influencing ↔ Knowledge | Optional soft link to applicable knowledge. It carries no execution or dependency semantics. |
+Each relationship requires `kind`, `source`, and `target` and may include a `description`. Explain the effect or relevance when the connection would otherwise be ambiguous.
 
-Every influencing and knowledge node connects directly to at least one relevant primary node through its own relationship type. A shared node may connect to multiple targets under the same ID. Include a short explanation wherever the relationship would otherwise be ambiguous. An optional trace may describe execution order within a scenario. A universal sequence and diagram coordinates are unnecessary.
+| `kind` | `source` → `target` |
+|---|---|
+| `influence` | Influencing → Primary |
+| `knowledge` | Knowledge → Primary |
+| `implementation` | Influencing → Influencing |
+| `relatedKnowledge` | Influencing → Knowledge, stored in this order for consistency. It describes technical relevance and has no execution semantics. |
 
-## Findings and impact
-
-Attach findings and uncertainties to the relevant nodes where possible. Preserve evidence, its provenance and what still needs verification. Distinguish evidence-supported observations from interpretations and hypotheses. A confirmed code mismatch establishes the mismatch itself. Production causality requires separate evidence.
-
-Optional change-impact entries may identify affected nodes, relationships, potential consequences, supporting reasons and checks. Include preliminary diagnostics or suggested changes when useful. The report remains valid without a diagnosis or recommendation.
-
-[Schema and Validation](../implementation/JSON_SCHEMA_VALIDATION.md) covers legacy v1/v2 support and the technical design for a successor contract.
+Each influencing or knowledge node links directly to at least one primary node through its corresponding relationship type. Shared nodes use one ID across all their links. The investigation is complete when its findings are useful and verifiable, even with open questions and no root-cause assessment. See [Schema and Validation](../implementation/JSON_SCHEMA_VALIDATION.md).

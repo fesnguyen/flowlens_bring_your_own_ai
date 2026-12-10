@@ -1,39 +1,34 @@
 # UI Design
 
-**Authority:** Level 4 — Implementation Specification  
-**Parents:** [Investigation Visualization](../features/INVESTIGATION_VISUALIZATION.md), [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md)
+**Authority:** Level 5 — Implementation Specification  
+**Parents:** [Investigation Visualization](../features/INVESTIGATION_VISUALIZATION.md), [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md)  
+**Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
-## Current implementation
+## Workspace
 
-| Area | Behavior |
-|---|---|
-| Header | Compact FlowLens identity, issue key, Copy Inspection Prompt, Export Inspection Package, Import JSON and instruction settings |
-| Settings | Collapsible header panel with one private multiline preference and Save, Cancel, and Reset to Default |
-| Loading and empty states | Show progress while loading saved flows. Once an empty list is confirmed, offer Copy prompt and Import JSON with a short explanation. |
-| Saved flows | Select a flow from the sidebar or the narrower layout's dropdown. Confirm before removing an individual flow. |
-| Diagram | Prioritize the graph canvas and retain pan, zoom, fit, labeled branches, and distinct impact outlines |
-| Details | Inspect ordered blocks, optional source evidence, warnings, findings, and AI-assessed relative impact in a distinctly marked section |
-| Feedback | Announce operation status, show actionable validation and storage errors, and retain unsaved instruction edits after a failed write |
+`App.tsx` and `useWorkspace.ts` retain the Jira header actions, private instruction settings, saved investigation selector, removal confirmation, canvas, and inspector. The wide panel uses the existing sidebar and inspector. The narrow panel keeps the dropdown and drawer. Removal and import feedback follow the confirmed resolver result.
 
-The UI uses shared color, surface, spacing and control styles. Wide issue panels show a sidebar, graph and inspector. Narrow panels put the flow selector above the graph and use a bottom drawer for details. The settings panel overlays the workspace and leaves the diagram in place. Escape or the close button dismisses settings or node details and restores focus.
+The **Investigation summary** shows the report summary plus any supplied preliminary diagnostics, evidence and remaining questions. Saved investigation records are selected by their stable IDs. The standalone preview keeps a fictional multi-target report and edits in memory. Saved report JSON export remains planned.
 
-Opening a Jira issue automatically retrieves its saved flows. The standalone preview displays fictional v1 flows for layout and compatibility checks and keeps preview edits in memory. Direct source navigation and saved-flow JSON export are deferred.
+## Investigation diagram
 
-| Source | Responsibility |
-|---|---|
-| `App.tsx`, `styles.css` | Panel layout, actions, navigation and feedback |
-| `useWorkspace.ts` | Resolver requests, asynchronous flow selection and confirmed write state |
-| `InstructionSettings.tsx` | Private preference editor and draft handling |
-| `FlowDiagram.tsx`, `NodeDetails.tsx`, `CodeViewer.tsx` | Execution graph, impact marks and node evidence |
+`FlowDiagram.tsx` projects the validated report directly into React Flow. Use one card per report-local node ID. Distinguish primary, influencing, and knowledge cards with labels and visual cues. Preserve pan, zoom, fit and selection.
 
-## Target implementation
+Reuse the existing Dagre layout with measured cards. Rank influence links toward their primary targets and use reversed knowledge links only for placement so knowledge cards sit on the other side of the target neighborhood. Display links in their report direction. Omit secondary relationships from placement so revealing them does not move the graph. Show implementation links and dashed related-knowledge links when incident to the selected node. Keep related-knowledge links free of execution arrows. Shared nodes retain a single position and links to each applicable target.
 
-Reuse the responsive panel, saved-item navigation, settings, evidence inspector and operation feedback. Use the loaded record kind to choose the output-centered map or the legacy execution renderer. Open the first record returned by a successful import, and expose saved report export as a report action. Keep the request package action in the header.
+`impactTargets` uses the selected node's declared impacts independently of edge adjacency. Keep the existing potential-impact styling and allow the developer to inspect the affected nodes.
 
-For the new map, adapt the normalized nodes and relationships to React Flow. Start layout with primary nodes as anchors, then place influencing and knowledge nodes around their connected targets. Use one map node per report-local ID, including shared nodes. Derive positions from the graph and card sizes. Keep the current Dagre execution layout for legacy records, and evaluate whether its layout constraints can support the target map.
+## Node details
 
-Render primary links by default. Reveal secondary implementation links when they help explain the selected target or node, and expose related-knowledge links in the inspector or on selection. Give each visible relationship type a distinct meaning and keep traces scoped to the relevant scenario. Preserve node selection and access through pan, zoom and fit. Reuse the code viewer for evidence where applicable.
+`NodeDetails.tsx` uses the selected node and report. Retain collapsible content blocks, safe rendering of imported text, original source references, and close and Escape interactions.
 
-Render category-specific summaries and details while reusing shared evidence, findings, uncertainty and impact sections. Provide navigable references to related nodes and affected nodes. Keep source links and imported text safe to render, and keep long code snippets out of the default cards.
+| Content | Primary | Influencing | Knowledge |
+|---|---|---|---|
+| Title, subheader, evidence and findings when supplied | Yes | Yes | Yes |
+| Expected and observed behavior | Yes | — | — |
+| Implementation locations and optional impacts | Yes | Yes | — |
+| Responsibilities, execution scenarios and effect on primary targets | — | Yes | — |
+| Technical explanation and external references | — | — | Yes |
+| Navigate to related knowledge | — | Yes | — |
 
-Verify a report with multiple targets, shared nodes, a soft link and an optional execution trace. Check independent node access, evidence and impact labels, narrow-panel focus and layout, and the legacy saved-flow viewer.
+Use the [report schema](../../shared/flowlens.schema.json) to determine required fields. Verify placement on single- and multiple-target reports, one card per shared node, selectable related knowledge, and readable evidence in wide and narrow Jira panels. Evaluate denser graphs with the existing Dagre layout before considering another algorithm.

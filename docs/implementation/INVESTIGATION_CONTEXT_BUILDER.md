@@ -1,13 +1,12 @@
 # Investigation Context Builder
 
-**Authority:** Level 4 — Implementation Specification  
-**Parent:** [Investigation Context](../features/INVESTIGATION_CONTEXT.md)
+**Authority:** Level 5 — Implementation Specification  
+**Parent:** [Investigation Context](../features/INVESTIGATION_CONTEXT.md)  
+**Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
-## Current implementation
+## Shared assembly
 
-### Shared assembly
-
-Both delivery actions use one assembly of the versioned foundation, account preference, authorized Jira issue content and v2 JSON Schema. The package also fetches permitted attachments.
+Both delivery actions use one assembly of the versioned foundation, account preference, authorized Jira issue content and the version 2 JSON Schema. The package also fetches permitted attachments.
 
 Copy and Package share one assembled instruction with the private preference loaded from Forge. The builder quotes custom text under the immutable foundation. Copy nests its headings for the clipboard document. Package preserves the assembled Markdown as a separate file. Issue fields and schema are separate inputs.
 
@@ -17,7 +16,7 @@ Copy and Package share one assembled instruction with the private preference loa
 |---|---|---|
 | General instruction | Nine versioned TypeScript sections in `static/app/src/inspection/context/` | Assembled in a fixed order by `context_builder.ts`, followed by optional custom preferences |
 | Jira issue content | Forge resolver fetches permitted Jira issue fields | Normalize to a separate Markdown document |
-| JSON Schema | Versioned `flowlens.schema.json` | Both outputs deliver v2. The importer validates against the schema for the version in the file. |
+| JSON Schema | [flowlens.schema.json](../../shared/flowlens.schema.json) | Both outputs deliver the same authoritative version 2 contract used by the importer. |
 | Attachments | Authorized Jira attachment metadata and bytes | Package only; never clipboard |
 | Manifest | Generated package metadata | Track attachments included/excluded/failed and reasons |
 
@@ -118,14 +117,24 @@ The manifest includes the issue key, instruction version, schema ID, creation ti
 
 The limits are 3 MiB per attachment, 50 attachment download attempts, and 25 MiB for the complete ZIP. The browser checks metadata before downloading and fetches one attachment at a time. The resolver checks issue membership and response size before returning base64. The ZIP writer keeps the original permitted bytes using ZIP STORE. The header reports skipped files and offers a manual download link.
 
-## Target implementation
+## Researcher foundation
 
-Reuse the existing context builder and shared delivery actions. Replace the ordered research sections with the Technical Investigation Researcher role, issue and target identification, domain research with reliable references, source investigation, evidence and preliminary analysis, and report delivery. Move execution tracing into the source investigation guidance as a scenario-specific technique. Keep each requirement in one instruction section and maintain the section order in the builder.
+`buildGeneralContext` assembles the sections defined in `static/app/src/inspection/context/` and appends the quoted saved preference.
 
-Keep the foundation and saved preference in the instruction input. Treat normalized Jira content and attachment content as investigation data. Load the versioned schema accepted by the importer and ship the exact same schema with both delivery actions. Release the researcher guidance and the successor contract together so Copy and Package request a report the deployed importer accepts. Until that change, both actions continue to deliver v2.
+| Module | Responsibility |
+|---|---|
+| `role.ts` and `issue_analysis.ts` | Establish the Technical Investigation Researcher role and identify observed behavior, expected behavior, and target outputs. |
+| `repository_investigation.ts` | Research domain knowledge, locate implementation, and trace execution within relevant scenarios. |
+| `investigation_map.ts` and `ui_guidance.ts` | Organize research as primary, influencing, and knowledge nodes, with clear relationships and content blocks. |
+| `evidence_rules.ts`, `problem_detection.ts`, and `recommendations.ts` | Preserve evidence and uncertainty, and describe preliminary diagnostics and change impacts where justified. |
+| `output_rules.ts` | Deliver the report under the supplied schema and check node IDs, relationships, and references. |
+
+`useInspectionActions` loads the authoritative schema once for both delivery paths. `buildCopyContext` embeds it and `buildInspectionPackage` writes it verbatim. The package manifest reads the schema ID from that asset. Keep clipboard fallback, attachment collection, ZIP structure, and Jira permissions intact.
 
 ## Verification
 
+- The assembled request identifies outputs, requires relevant domain research, and asks for evidence without requiring a root cause, a proposed solution, or a universal execution sequence.
+- A report produced from the delivered schema is accepted by the deployed importer. The package manifest identifies the delivered instruction and schema.
 - No issue context / unauthorized: show error; never copy a fabricated sample issue.
 - Partial Jira fields: include available data and mark missing values.
 - Clipboard blocked: selectable text fallback.
@@ -137,12 +146,12 @@ Keep the foundation and saved preference in the instruction input. Treat normali
 
 ## Source layout
 
-- `static/app/src/inspection/context/*.ts` — nine reusable, issue-independent investigation sections.
-- `static/app/src/inspection/context_builder.ts` — ordered union, materials and clipboard assembly.
+- `static/app/src/inspection/context/*.ts` — reusable, issue-independent investigation sections.
+- `static/app/src/inspection/context_builder.ts` — instruction ordering, materials and clipboard assembly.
 - `static/app/src/inspection/issue_context.ts` — normalized Jira fields and safe rendering.
 - `static/app/src/inspection/package_builder.ts` — browser ZIP assembler with attachment manifest and size bounds.
 - `src/jira_inspection.ts` and `src/jira_rich_text.ts` — authorized Jira retrieval and rich-text conversion.
 - `static/app/src/useInspectionActions.ts` — shared button flow, feedback, and browser delivery.
-- `shared/flowlens.schema.json` — bundled machine-readable v2 contract.
+- `shared/flowlens.schema.json` — authoritative version 2 contract.
 
 The ZIP `instruction.md` is generated from the assembled sections; it is **not** a separate maintained source file. Import validation is tracked in [JSON Schema and Validation](JSON_SCHEMA_VALIDATION.md).

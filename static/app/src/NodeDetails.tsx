@@ -1,51 +1,6 @@
 
 import { X } from 'lucide-react';
-import { CodeViewer } from './CodeViewer';
-import type { ContentBlock, Finding, Flow, InspectionNode, SourceReference } from '../../../shared/inspection';
-
-/**
- * FindingDetails — Individual finding card inside the Code Inspector.
- *
- * Displays an issue identified during inspection, including:
- * - Finding ID, status, and title.
- * - Explanation and supporting source locations.
- * - Optional recommendation for resolving the issue.
- *
- * One FindingDetails component is rendered for each finding.
- */
-function FindingDetails({ finding }: { finding: Finding }) {
-  return (
-    <article className="finding">
-      {/* FINDING HEADER: Finding ID and current status */}
-      <div className="finding-heading">
-        <span className="finding-id">{finding.id}</span>
-        <span className="finding-status">AI assessment: {finding.status}</span>
-      </div>
-
-      {/* FINDING DESCRIPTION: Title and explanation */}
-      <h4>{finding.title}</h4>
-      <p>{finding.explanation}</p>
-
-      {/* EVIDENCE: Source file locations supporting this finding */}
-      <dl className="finding-evidence">
-        <dt>Evidence</dt>
-        {finding.evidence.map(({ file, startLine, endLine }) => (
-          <dd key={`${file}:${startLine}–${endLine}`}>
-            <code>{file}:{startLine}–{endLine}</code>
-          </dd>
-        ))}
-      </dl>
-
-      {/* RECOMMENDATION: Only displayed when a suggestion exists */}
-      {finding.suggestion && (
-        <div className="recommendation">
-          <strong>Recommendation</strong>
-          <p>{finding.suggestion}</p>
-        </div>
-      )}
-    </article>
-  );
-}
+import type { ContentBlock, Investigation, InvestigationNode, SourceReference } from '../../../shared/inspection';
 
 function SourceDetails({ source }: { source: SourceReference }) {
   return (
@@ -73,7 +28,14 @@ function BlockDetails({ block }: { block: ContentBlock }) {
 }
 
 /** Show ordered investigation content and separate AI change assessments for the selected node. */
-export function NodeDetails({ node, flow, onClose }: { node?: InspectionNode; flow?: Flow; onClose: () => void }) {
+export function NodeDetails({ node, report, onClose, onSelect }: {
+  node?: InvestigationNode;
+  report?: Investigation;
+  onClose: () => void;
+  onSelect: (id: string) => void;
+}) {
+  const impacts = node?.kind !== 'knowledge' ? node?.impacts : undefined;
+  const titleFor = (id: string) => report?.nodes.find(item => item.id === id)?.title ?? id;
   return (
     <>
       <div className="inspector-header">
@@ -83,21 +45,59 @@ export function NodeDetails({ node, flow, onClose }: { node?: InspectionNode; fl
         </button>}
       </div>
 
-      {node && flow ? (
+      {node && report ? (
         <div className="inspector-content" key={node.id}>
-          {flow.type === 'suggestion' && <span className="type-label suggestion">Proposed</span>}
           <h3 className="inspector-title">{node.title}</h3>
           {node.subheader && <p className="inspector-description">{node.subheader}</p>}
-          {node.source && <SourceDetails source={node.source} />}
 
-          {/* Keep change assessments close to the title so they are easy to find. */}
-          {Boolean(node.impacts?.length) && (
+          {node.kind === 'primary' && (
+            <>
+              {node.expectedBehavior && <BlockDetails block={{ type: 'Expected behavior', text: node.expectedBehavior }} />}
+              {node.observedBehavior && <BlockDetails block={{ type: 'Observed behavior', text: node.observedBehavior }} />}
+            </>
+          )}
+          {node.kind === 'influencing' && (
+            <>
+              {node.responsibility && <BlockDetails block={{ type: 'Responsibility', text: node.responsibility }} />}
+              {Boolean(node.executionScenarios?.length) && <details className="node-content-block" open>
+                <summary>Execution scenarios</summary>
+                <ul>{node.executionScenarios?.map((scenario, index) => <li key={index}>{scenario}</li>)}</ul>
+              </details>}
+              <details className="node-content-block" open>
+                <summary>Influence on target outputs</summary>
+                {report.relationships.filter(link => link.kind === 'influence' && link.source === node.id).map(link => (
+                  <div key={link.target}>
+                    <button className="button button-quiet" type="button" onClick={() => onSelect(link.target)}>{titleFor(link.target)}</button>
+                    {link.description && <p>{link.description}</p>}
+                  </div>
+                ))}
+              </details>
+              {report.relationships.filter(link => link.kind === 'relatedKnowledge' && link.source === node.id).map(link => (
+                <div key={link.target}>
+                  <button className="button button-quiet" type="button" onClick={() => onSelect(link.target)}>
+                    Related knowledge · {titleFor(link.target)}
+                  </button>
+                  {link.description && <p>{link.description}</p>}
+                </div>
+              ))}
+            </>
+          )}
+          {node.kind === 'knowledge' ? node.references?.map((reference, index) => (
+            <details className="node-content-block" key={index} open>
+              <summary>{reference.title}</summary>
+              <a href={reference.url} target="_blank" rel="noreferrer">{reference.url}</a>
+              {reference.context && <p>{reference.context}</p>}
+            </details>
+          )) : node.sources?.map((source, index) => <SourceDetails key={index} source={source} />)}
+
+          {Boolean(impacts?.length) && (
             <section className="node-impacts" aria-label="Relative impact">
               <h3>Relative impact</h3>
               <p>Potential effects of changing this node, assessed by the AI.</p>
-              {node.impacts?.map((impact, index) => (
+              {impacts?.map((impact, index) => (
                 <details className="node-content-block" key={index} open>
-                  <summary>{flow.nodes.find(target => target.id === impact.nodeId)?.title ?? impact.nodeId}</summary>
+                  <summary>{titleFor(impact.nodeId)}</summary>
+                  <button className="button button-quiet" type="button" onClick={() => onSelect(impact.nodeId)}>Inspect affected node</button>
                   <dl className="impact-details">
                     <div><dt>Relationship</dt><dd>{impact.relationship}</dd></div>
                     <div><dt>Potential consequence</dt><dd>{impact.consequence}</dd></div>
@@ -111,14 +111,7 @@ export function NodeDetails({ node, flow, onClose }: { node?: InspectionNode; fl
             </section>
           )}
 
-          {/* V1 evidence keeps its numbered code viewer and structured findings. */}
-          {node.content.map((item, index) => {
-            if (item.format === 'legacyCode') {
-              return <CodeViewer key={index} blocks={item.blocks} proposed={flow.type === 'suggestion'} />;
-            }
-            if (item.format === 'legacyFinding') return <FindingDetails key={index} finding={item.finding} />;
-            return <BlockDetails key={index} block={item.block} />;
-          })}
+          {node.content?.map((block, index) => <BlockDetails key={index} block={block} />)}
         </div>
       ) : (
         <p className="inspector-empty">Select a node to inspect its details and potential impact.</p>

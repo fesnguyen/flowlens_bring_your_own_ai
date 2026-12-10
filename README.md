@@ -4,7 +4,7 @@ FlowLens is an output-centered technical investigation workspace for Jira. It he
 
 Start with the [Project Overview](docs/PROJECT_OVERVIEW.md) and [Features Overview](docs/features/FEATURES_OVERVIEW.md). The [Forge Architecture](docs/FORGE_ARCHITECTURE.md) links to implementation specifications, and the [Development Guide](docs/DEVELOPMENT.md) covers setup and smoke testing.
 
-The current app copies or packages v2 inspection requests, imports v1 and v2 analyses, and displays execution graphs, evidence and potential impact. Forge saves flows per Jira issue and a private custom instruction per user and site. The output-centered report format, knowledge nodes and saved report JSON export are planned.
+FlowLens supplies the version 2 investigation contract through Copy Prompt or Export Package. It imports reports into an output-centered map and saves each investigation to its Jira issue. Custom instructions remain private to the user and site. Saved report JSON export is planned.
 
 ## Environment
 
@@ -63,7 +63,7 @@ forge install --environment development --product jira --site YOUR-SITE.atlassia
 
 Replace `YOUR-SITE.atlassian.net` with your Jira Cloud development site. Use `forge install --upgrade --environment development --product jira --site YOUR-SITE.atlassian.net` for an existing installation when scopes or installation permissions change.
 
-Open a Jira issue and select **FlowLens** in its Apps menu. Verify the issue key, try **Copy Inspection Prompt**, and import and reload a supported analysis. See the [development smoke test](docs/DEVELOPMENT.md#end-to-end-smoke-test) for the full check.
+Open a Jira issue and select **FlowLens** in its Apps menu. Verify the issue key, try **Copy Inspection Prompt**, and import and reload an investigation report. See the [development smoke test](docs/DEVELOPMENT.md#end-to-end-smoke-test) for the full check.
 
 ## Local development
 

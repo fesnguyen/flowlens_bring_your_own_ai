@@ -1,3 +1,2 @@
-export const uiGuidanceContext = `# Make the Diagram Readable
-Give each node a concise title and a short subheader describing its responsibility or context. A node can represent a file, function, component, condition, operation, or outcome. Where useful, include a type and a reading-order sequence starting at 0. Branches and actual execution order are expressed by the edges.
-Use ordered content blocks to add only relevant detail. Each block has a type and text, with optional title, status, and source. Common types include description, code, warning, diagnostic, condition, scenario, and finding. Additional types are allowed. Keep claims and warnings specific to the node. Conclusions and proposed behavior are optional.`;
+export const uiGuidanceContext = `# Make the Findings Readable
+Give each node a concise title and explain its outcome, implementation responsibility, or technical principle. Use relevant source locations and links to technical sources. Use ordered content blocks for evidence, warnings, uncertainties, and scenario details. Keep execution traces local to the scenario they explain.`;

@@ -19,8 +19,8 @@ function userScope(context: ForgeContext) {
   return { tenant: cloudId, accountId };
 }
 
-function flowId(id: unknown): string {
-  if (typeof id !== 'string' || !uuid.test(id)) throw new WorkspaceError('Select a valid saved flow.');
+function savedId(id: unknown): string {
+  if (typeof id !== 'string' || !uuid.test(id)) throw new WorkspaceError('Select a valid saved investigation.');
   return id;
 }
 
@@ -54,16 +54,16 @@ export function workspaceResolver(store: InvestigationStore, jira: Pick<JiraInsp
     list: (context: ForgeContext) => result(async () => {
       const scope = await issueScope(context);
       return { issueKey: scope.issueKey, flows: await storage.list(scope) };
-    }, 'Could not load saved flows. Check your Jira connection and retry.'),
+    }, 'Could not load saved investigations. Check your Jira connection and retry.'),
 
     get: (context: ForgeContext, id: unknown) => result(async () =>
-      storage.get(await issueScope(context), flowId(id)), 'Could not load this flow. Reload the saved flows and try again.'),
+      storage.get(await issueScope(context), savedId(id)), 'Could not load this investigation. Reload the saved investigations and try again.'),
 
     import: (context: ForgeContext, text: unknown) => result(async () =>
-      storage.import(await issueScope(context), text), 'Could not confirm the import. Reload saved flows before importing the file again.'),
+      storage.import(await issueScope(context), text), 'Could not confirm the import. Reload saved investigations before importing the file again.'),
 
     remove: (context: ForgeContext, id: unknown) => result(async () =>
-      storage.remove(await issueScope(context), flowId(id)), 'Could not confirm removal. Reload saved flows and try again.'),
+      storage.remove(await issueScope(context), savedId(id)), 'Could not confirm removal. Reload saved investigations and try again.'),
 
     getInstruction: (context: ForgeContext) => result(async () => storage.getInstruction(userScope(context)),
       'Could not load your custom instruction. Retry before preparing an inspection request.'),
