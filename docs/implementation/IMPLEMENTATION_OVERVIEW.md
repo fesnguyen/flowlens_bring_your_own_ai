@@ -9,19 +9,19 @@ Define the overall technical architecture, component responsibilities, and imple
 
 All individual implementation specifications must conform to this document and the feature specifications.
 
-## 2. Technical Architecture
+## 2. Target architecture
 
 FlowLens is a Jira Cloud application built on Atlassian Forge.
 
 | Component | Responsibility |
 |---|---|
 | Jira Integration | Retrieve Jira issue context and supporting materials. |
-| Investigation Context Builder | Assemble researcher instructions, custom preferences, issue context, and the output schema. |
+| Investigation Context Builder | Assemble shared and selected-method instructions, custom preferences, Jira context, and the output schema. |
 | Schema and Validation | Define and validate structured investigation data. |
-| Investigation Import Pipeline | Process and prepare imported reports for visualization and persistence. |
-| Investigation UI | Present investigation maps, node details, and user interactions. |
+| Investigation Import Pipeline | Validate report imports, associate their application metadata, and persist them independently. |
+| Investigation UI | Manage multi-selection and show expandable, editable cards grouped by primary target. |
 | Forge Resolver | Handle communication between the frontend and Forge services. |
-| Forge Storage | Persist investigation reports and user preferences. |
+| Forge Storage | Persist one validated report per investigation, its app metadata, and private user preferences. |
 
 The external AI remains outside the FlowLens application architecture.
 
@@ -31,7 +31,7 @@ The external AI remains outside the FlowLens application architecture.
 
 The frontend retrieves Jira issue context through the Forge resolver.
 
-The Investigation Context Builder combines this context with researcher instructions, saved custom preferences, and the output schema.
+One Investigation Context Builder assembles shared instructions, the selected research method, saved custom instructions, authorized issue context, and the existing v2 schema.
 
 The resulting materials are delivered through Copy Prompt or Export Package.
 
@@ -47,34 +47,28 @@ FlowLens does not execute or manage this external process.
 
 The developer imports the investigation report.
 
-The import pipeline validates its structure, content, and relationships before preparing it for visualization and persistence.
+The import pipeline validates the report and saves it under an independent ID with its research method and import timestamp. The app owns this metadata.
 
 Invalid reports must not replace valid saved investigations.
 
-### 3.4. Visualization
+### 3.4. Investigation Explorer
 
-The frontend transforms validated investigation data into an interactive, output-centered map.
+The frontend fetches selected reports and renders each as its own section. It groups influencing and knowledge nodes under primary targets using existing relationships. Shared nodes resolve to one content record within the report. The Explorer uses that record for each rendered occurrence.
 
-Primary, influencing, and knowledge nodes retain their distinct responsibilities and relationships.
+### 3.5. Edit and retrieve
 
-The UI presents investigation knowledge without inventing unsupported findings or relationships.
-
-### 3.5. Persistence and Retrieval
-
-Investigation reports and user preferences are persisted through Forge services.
-
-Saved investigations remain associated with their Jira issues and are available when developers return to the workspace.
+The resolver authorizes and validates card edits before persisting changes to the same saved report. Revision checks protect changes across tabs and users. Forge persists investigations under the stable Jira issue ID and keeps custom instructions private to the user and site.
 
 ## 4. Implementation Specifications
 
 | Document | Responsibility |
 |---|---|
-| `INVESTIGATION_CONTEXT_BUILDER.md` | Researcher instructions and context assembly. |
-| `JSON_SCHEMA_VALIDATION.md` | JSON contract and validation rules. |
-| `IMPORT_PIPELINE.md` | Investigation report processing. |
-| `UI_DESIGN.md` | Visualization, presentation, and user interactions. |
-| `DATA_STORAGE.md` | Persistence and retrieval. |
-| `FORGE_API_CONTRACTS.md` | Frontend and backend communication contracts. |
+| [Investigation Context Builder](INVESTIGATION_CONTEXT_BUILDER.md) | Method instructions and context assembly. |
+| [JSON Schema and Validation](JSON_SCHEMA_VALIDATION.md) | JSON contract and validation rules. |
+| [Import Pipeline](IMPORT_PIPELINE.md) | Investigation report processing. |
+| [UI Design](UI_DESIGN.md) | Explorer layout, cards, and interactions. |
+| [Data Storage](DATA_STORAGE.md) | Persistence, concurrency, and retrieval. |
+| [Forge API Contracts](FORGE_API_CONTRACTS.md) | Frontend and backend communication contracts. |
 
 Existing Forge architecture and development documentation remain applicable unless explicitly superseded by updated requirements.
 

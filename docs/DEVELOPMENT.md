@@ -154,7 +154,7 @@ These commands validate TypeScript, frontend build output, and Forge configurati
 
 ### End-to-End Smoke Test
 
-On the installed Jira development site:
+For the current implementation, use the installed Jira development site:
 
 1. Open a Jira issue.
 2. Activate FlowLens.
@@ -162,7 +162,7 @@ On the installed Jira development site:
 4. Verify Forge Bridge obtains Jira context.
 5. Verify the current issue key is available.
 6. Verify the panel loads saved investigations for the issue.
-7. Import a version 2 investigation report, reload Jira, and verify the saved diagram and its impact highlights.
+7. Import a version 2 investigation report, reload Jira, and verify the saved investigation and its relative impacts.
 8. Change and save the custom instruction, open another issue as the same user, and verify the saved text. Then verify a second account starts with its own preference.
 9. Remove one saved investigation and reload to verify the other investigations remain available.
 
@@ -172,6 +172,8 @@ Inspect logs for unexpected errors.
 A successful local build does not replace testing inside Jira.
 
 ### Feature verification
+
+For Explorer implementation acceptance, also check two separate imports selected together, metadata after reload, shared-node navigation and editing, Markdown rendering, and stale-save recovery. The linked specifications define the expected behavior.
 
 Exercise authorized Jira context and both request delivery actions, valid and invalid version 2 imports, additive saves, duplicate names, issue isolation, shared nodes, and evidence inspection. See [Investigation Context Builder](implementation/INVESTIGATION_CONTEXT_BUILDER.md), [Schema and Validation](implementation/JSON_SCHEMA_VALIDATION.md), [Import and Export Pipeline](implementation/IMPORT_PIPELINE.md), and [UI Design](implementation/UI_DESIGN.md).
 

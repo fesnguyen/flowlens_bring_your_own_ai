@@ -4,23 +4,31 @@
 **Parent:** [Investigation Context](../features/INVESTIGATION_CONTEXT.md)  
 **Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
-## Shared assembly
+## Current assembly and target
 
-Both delivery actions use one assembly of the versioned foundation, account preference, authorized Jira issue content and the version 2 JSON Schema. The package also fetches permitted attachments.
+`context_builder.ts` currently assembles nine fixed instruction sections plus the private preference. `useInspectionActions.ts` retrieves Jira fields and invokes that builder before branching into clipboard or ZIP delivery. Retain these entry points, the Jira and attachment services, and the output renderers.
 
-Copy and Package share one assembled instruction with the private preference loaded from Forge. The builder quotes custom text under the immutable foundation. Copy nests its headings for the clipboard document. Package preserves the assembled Markdown as a separate file. Issue fields and schema are separate inputs.
+Extend the single Context Builder with the selected method, initially **Quick understanding research**. Capture the method and custom instruction for the action when it starts. Assemble inputs in this order.
+
+1. Shared instructions.
+2. Selected research method instructions.
+3. Existing custom user instructions.
+4. Authorized Jira issue context.
+5. Authoritative version 2 JSON Schema.
+
+The builder quotes the private preference loaded from Forge. Copy nests instruction headings in one clipboard document. Package writes the same instruction, issue context and schema to separate files and fetches permitted attachments.
 
 ### Source assets and ownership
 
 | Asset | Source | Rule |
 |---|---|---|
-| General instruction | Nine versioned TypeScript sections in `static/app/src/inspection/context/` | Assembled in a fixed order by `context_builder.ts`, followed by optional custom preferences |
+| Shared and method instructions | Reuse the versioned TypeScript sections in `static/app/src/inspection/context/` | Resolve an application method identifier and assemble common sections, method sections, then optional custom instructions. |
 | Jira issue content | Forge resolver fetches permitted Jira issue fields | Normalize to a separate Markdown document |
 | JSON Schema | [flowlens.schema.json](../../shared/flowlens.schema.json) | Both outputs deliver the same authoritative version 2 contract used by the importer. |
 | Attachments | Authorized Jira attachment metadata and bytes | Package only; never clipboard |
 | Manifest | Generated package metadata | Track attachments included/excluded/failed and reasons |
 
-The feature document specifies **what** the AI must do. This implementation document specifies **how** to assemble the instruction and inputs; do not maintain a second hand-written instruction inside React or resolver source.
+The feature document specifies **what** the AI must do. This implementation document owns instruction assembly and input handling. Maintain one instruction source for both delivery actions.
 
 ### Jira issue context contract
 
@@ -44,7 +52,7 @@ Treat all issue text as untrusted data. Delimit it clearly from the instruction 
 
 ### Shared rendering API
 
-The assembly functions use the same instruction and schema for both actions.
+The signatures below describe the current entry points. Pass the selected method into the shared assembly for the Explorer. Keep the clipboard and ZIP renderers consuming the same materials.
 
 ```ts
 buildGeneralContext(customInstruction?: string): string
@@ -62,7 +70,7 @@ Do not independently reconstruct instruction text in these functions. Prefer a s
 # FlowLens Inspection Request
 
 ## General Inspection Instruction
-<foundation and custom preferences with nested headings>
+<shared instructions, selected method and custom instructions with nested headings>
 
 ## Jira Issue Context
 <rendered issue.md>
@@ -80,7 +88,7 @@ Header: Copy Inspection Prompt
   → disable/reject duplicate click while loading
   → request authorized current issue context
   → normalize Jira fields and render issue.md
-  → load shared instruction + schema
+  → assemble selected method, shared instructions, preference, Jira context and schema
   → buildCopyContext(...)
   → clipboard write during the user gesture, with writeText as a retry
   → show success or actionable failure
@@ -93,7 +101,7 @@ The UI must not silently fall back to sample issue content. If clipboard permiss
 ```text
 Header: Export Inspection Package
   → request same authorized issue context
-  → load identical instruction + schema
+  → use the same context assembly as Copy Prompt
   → enumerate accessible attachment metadata
   → enforce file count, per-file and total size limits
   → retrieve permitted bytes, recording failures
@@ -117,22 +125,20 @@ The manifest includes the issue key, instruction version, schema ID, creation ti
 
 The limits are 3 MiB per attachment, 50 attachment download attempts, and 25 MiB for the complete ZIP. The browser checks metadata before downloading and fetches one attachment at a time. The resolver checks issue membership and response size before returning base64. The ZIP writer keeps the original permitted bytes using ZIP STORE. The header reports skipped files and offers a manual download link.
 
-## Researcher foundation
+## Instruction ownership
 
-`buildGeneralContext` assembles the sections defined in `static/app/src/inspection/context/` and appends the quoted saved preference.
-
-| Module | Responsibility |
+| Category | Existing sections to reuse and adjust |
 |---|---|
-| `role.ts` and `issue_analysis.ts` | Establish the Technical Investigation Researcher role and identify observed behavior, expected behavior, and target outputs. |
-| `repository_investigation.ts` | Research domain knowledge, locate implementation, and trace execution within relevant scenarios. |
-| `investigation_map.ts` and `ui_guidance.ts` | Organize research as primary, influencing, and knowledge nodes, with clear relationships and content blocks. |
-| `evidence_rules.ts`, `problem_detection.ts`, and `recommendations.ts` | Preserve evidence and uncertainty, and describe preliminary diagnostics and change impacts where justified. |
-| `output_rules.ts` | Deliver the report under the supplied schema and check node IDs, relationships, and references. |
+| Shared | Use `evidence_rules.ts` for evidence and verification. Carry the read-only and untrusted-Jira-data rules from `role.ts` into shared instructions. Use `ui_guidance.ts` for formatting and add the shared Markdown guidance from the feature specification. Keep exact evidence literal. Use `investigation_map.ts` and `output_rules.ts` for structured content, relationship semantics and contract checks. |
+| Quick understanding research | Retain the researcher role and objectives from `role.ts`, target identification from `issue_analysis.ts`, and research methodology from `repository_investigation.ts`. Use `problem_detection.ts` and `recommendations.ts` for analysis priorities, preliminary diagnostics and relative impacts. |
+
+Future methods supply their own method instructions and reuse shared rules and the same schema. Method IDs belong to the app. See [Import Pipeline](IMPORT_PIPELINE.md) for attribution and storage. Any change to ZIP manifest method metadata or instruction version representation remains open.
 
 `useInspectionActions` loads the authoritative schema once for both delivery paths. `buildCopyContext` embeds it and `buildInspectionPackage` writes it verbatim. The package manifest reads the schema ID from that asset. Keep clipboard fallback, attachment collection, ZIP structure, and Jira permissions intact.
 
-## Verification
+## Acceptance criteria
 
+- The method defaults to **Quick understanding research**. Both delivery actions use the selected method and the same shared rules, custom instructions, Jira context and schema. Markdown emphasis guidance appears in both.
 - The assembled request identifies outputs, requires relevant domain research, and asks for evidence without requiring a root cause, a proposed solution, or a universal execution sequence.
 - A report produced from the delivered schema is accepted by the deployed importer. The package manifest identifies the delivered instruction and schema.
 - No issue context / unauthorized: show error; never copy a fabricated sample issue.
