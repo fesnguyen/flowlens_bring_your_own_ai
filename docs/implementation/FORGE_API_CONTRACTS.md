@@ -6,17 +6,27 @@
 
 **Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
-The Jira panel uses Forge Bridge and `ResolverDefinitions` in `src/definitions.ts`. The resolver derives the site, issue and account from trusted Forge context. Issue operations check Jira visibility as the current user. Preference operations use the signed-in account and site.
+`src/definitions.ts` defines the typed Forge Bridge contract. `src/index.ts` registers handlers. `src/workspace_resolver.ts` obtains the site, issue and account from trusted Forge context and checks Jira visibility as the current user before issue operations. The Explorer extends these paths and retains the `read:jira-work` and `storage:app` scopes.
 
-| Resolver | Payload | Success value |
+| Resolver | Current payload and result | Explorer change |
 |---|---|---|
-| `getInspectionIssue` | `{ includeAttachments }` | Authorized issue fields and optional attachment metadata |
-| `getInspectionAttachment` | `{ attachmentId }` | Permitted base64 bytes after verifying attachment membership |
-| `listIssueFlows` | None | `{ issueKey, flows }`, where `flows` holds ordered investigation summaries with `id` and `name` |
-| `getIssueFlow` | `{ id }` | Saved investigation `{ id, report }`, validated against the shared contract |
-| `importIssueAnalysis` | `{ text }` | `{ flows, saved }` with the updated summaries and the one newly saved investigation |
-| `deleteIssueFlow` | `{ id }` | Updated investigation summaries |
-| `getCustomInstruction` | None | Saved text and revision, or the empty default |
-| `saveCustomInstruction` | `{ text, revision }` | Saved text and new revision, with empty text for reset |
+| `getInspectionIssue` | `{ includeAttachments }` returns authorized issue fields and optional attachment metadata | Retain. |
+| `getInspectionAttachment` | `{ attachmentId }` returns permitted base64 bytes after verifying membership | Retain. |
+| `listIssueFlows` | No payload. Returns `{ issueKey, flows }` with ordered summaries containing `id` and `name` | Add sidebar metadata to each summary. Support older records where metadata is absent. |
+| `getIssueFlow` | `{ id }` returns a validated `{ id, report }` | Return method, import timestamp, and current revision token alongside the report. Reuse the call for each selected ID. |
+| `importIssueAnalysis` | `{ text }` returns `{ flows, saved }` after commit | Accept and validate the method identifier outside `text`. Return assigned metadata and revision. |
+| `deleteIssueFlow` | `{ id }` returns updated summaries | Return the same summary format as the list. Preserve confirmed removal and guard behavior. |
+| Card save (new) | — | Accept the saved investigation ID, node ID, expected revision, and permitted card text changes. Resolve the record under the authorized issue. Return the confirmed updated record and revision. |
+| `getCustomInstruction` | No payload. Returns saved text and revision or the empty default | Retain. |
+| `saveCustomInstruction` | `{ text, revision }` returns text and new revision | Retain, including reset with empty text. |
 
-Workspace and preference calls return `{ ok: true, value }` or `{ ok: false, message }`. The payload names remain part of the Bridge contract. The UI uses investigation terminology. The manifest declares `read:jira-work` and `storage:app`. See [Data Storage](DATA_STORAGE.md) for limits and record handling.
+Workspace and preference calls keep `{ ok: true, value }` and `{ ok: false, message }`. Update shared types in `shared/workspace.ts` and `src/definitions.ts` together. Keep issue and account identities under server control. Validate malformed IDs, method identifiers, revisions, and edit inputs at the resolver/service boundary. A stale edit, missing record, or invalid change must leave the stored record intact. Reuse Jira access checks for the new save path.
+
+The save resolver name, exact edit payload, and representation of recoverable errors remain open. Preserve actionable validation, conflict, permission, and uncertain-outcome feedback. See [Data Storage](DATA_STORAGE.md) for write guards and limits.
+
+## Acceptance criteria
+
+- An authorized list and detail load expose consistent sidebar metadata. A caller from a different issue or without current issue access cannot read or mutate the record.
+- Imports accept the method as app data. The saved report remains valid v2 JSON.
+- Save returns only after persistence confirms it. Stale or invalid changes fail without losing the current saved report. The UI can distinguish when a reload is needed before retry.
+- Existing Jira retrieval, attachment, and preference behavior remains available.

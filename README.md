@@ -4,7 +4,7 @@ FlowLens is an output-centered technical investigation workspace for Jira. It he
 
 Start with the [Project Overview](docs/PROJECT_OVERVIEW.md) and [Features Overview](docs/features/FEATURES_OVERVIEW.md). The [Forge Architecture](docs/FORGE_ARCHITECTURE.md) links to implementation specifications, and the [Development Guide](docs/DEVELOPMENT.md) covers setup and smoke testing.
 
-FlowLens supplies the version 2 investigation contract through Copy Prompt or Export Package. It imports reports into an output-centered map and saves each investigation to its Jira issue. Custom instructions remain private to the user and site. Saved report JSON export is planned.
+FlowLens supplies the version 2 investigation contract through Copy Prompt or Export Package. It saves each imported report to its Jira issue. The [Investigation Explorer specification](docs/features/INVESTIGATION_VISUALIZATION.md) describes the planned multi-investigation view and editable cards. Custom instructions remain private to the user and site. Saved report JSON export is planned.
 
 ## Environment
 

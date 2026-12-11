@@ -3,14 +3,25 @@
 **Authority:** Level 3 — Feature Specification  
 **Parent:** [Features Overview](FEATURES_OVERVIEW.md)
 
-Manage investigation reports as durable, selectable records within the Jira issue from which the investigation began. A report contains all its targets, including any nodes shared between them.
+Each imported JSON report becomes an independent saved investigation associated with the current Jira issue.
+
+## Saved investigation sidebar
+
+List saved investigations by their stable saved IDs. Each row shows the research method name, import date and time, a selection checkbox, and applicable management actions. For example, two imports can appear as **Quick understanding research — Dec 10, 09:30** and **Quick understanding research — Dec 10, 14:20**. Long method names may be shortened visually with the full name still accessible. Preserve the report name in the investigation header.
+
+Multiple rows can be selected or deselected independently. The center shows the selected reports as separate [Investigation Explorer](INVESTIGATION_VISUALIZATION.md) sections. A newly confirmed import opens for reading while other selected investigations stay available.
+
+## Report lifecycle
 
 | Operation | Requirement |
 |---|---|
-| **Import** | Accept developer-selected JSON. Add a new independent saved record per imported report while preserving existing records. Keep display names unique per issue by using the first available suffix, beginning with `(0)`. Stable saved IDs are separate from display names and report-local IDs. |
-| **Validate** | Check the supported version, structure, issue association, references and limits before writing. Give actionable errors. A rejected import leaves prior records available and creates no partial records. A successful import confirms the new records and opens a new one. |
-| **Persist and retrieve** | Store records in Forge under the stable Jira issue identity. Load the issue's saved list on open and retrieve a selected record on demand. Enforce Jira visibility for every report operation. Keep data and permissions isolated by site and issue. |
-| **Remove** | Confirm removal of an individual record and retain the remaining reports. Reflect the change after storage confirms it. |
-| **Export** | Download an authorized saved report as importable JSON. Preserve issue context, provenance, evidence, uncertainty and graph relationships, including shared nodes. Use portable report-local IDs. This report export is planned. |
+| **Import** | Add one independent record per developer-selected JSON report. Keep existing records and issue-local report naming, including the first free suffix starting at `(0)` when names repeat. Assign a saved ID, import date and time, and research method as application-managed data. |
+| **Validate** | Check the supported version, shape, issue association on import, references, and size limits. Give actionable errors and leave saved data intact on rejection. |
+| **Persist and retrieve** | Store reports in Forge under the stable Jira issue identity. Load the directory on open and fetch selected reports on demand. Check Jira visibility for every operation and preserve site and issue isolation. Existing records remain accessible when new metadata is absent. |
+| **Remove** | Confirm removal of one investigation. Apply the change after storage confirmation. Keep other reports and their selections. |
+| **Edit** | Apply validated card text changes to the one authoritative saved report. Preserve the saved ID, node IDs, node categories, and relationship integrity. A canceled edit discards its draft. A stale or failed save leaves the saved report available and preserves the draft for recovery. |
+| **Export** | Planned. Download an authorized saved report as importable JSON with issue context, provenance, evidence, uncertainty, relationships, and report-local IDs. |
 
-Use the [authoritative investigation contract](../../shared/flowlens.schema.json) for import and validation. [Import Pipeline](../implementation/IMPORT_PIPELINE.md), [Data Storage](../implementation/DATA_STORAGE.md) and [Forge API Contracts](../implementation/FORGE_API_CONTRACTS.md) describe the technical lifecycle.
+Card drafts are transient. The persistence model holds one report per saved investigation, plus application metadata and an internal concurrency token. Manual Markdown emphasis is part of ordinary report text.
+
+See the [report contract](../../shared/flowlens.schema.json), [Import Pipeline](../implementation/IMPORT_PIPELINE.md), [Data Storage](../implementation/DATA_STORAGE.md), and [Forge API Contracts](../implementation/FORGE_API_CONTRACTS.md).

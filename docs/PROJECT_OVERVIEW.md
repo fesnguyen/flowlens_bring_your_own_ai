@@ -28,7 +28,7 @@ FlowLens addresses this gap by making the investigation itself a valuable, struc
 
 ## 3. Technical Investigation Researcher
 
-FlowLens guides the developer's preferred AI to act as a Technical Investigation Researcher assigned to a Jira issue.
+FlowLens offers selectable research methods for the developer's preferred AI. **Quick understanding research** is the initial and default method. It asks the AI to act as a Technical Investigation Researcher for a Jira issue.
 
 The researcher is responsible for acquiring and organizing the knowledge a developer would otherwise need to investigate manually.
 
@@ -69,11 +69,9 @@ Organize the acquired knowledge, source code findings, relationships, and prelim
 
 Identifying the root cause is desirable but is not a requirement for a successful investigation.
 
-## 4. Output-Centered Investigation Map
+## 4. Investigation Explorer
 
-FlowLens visualizes the researcher's findings as an interactive investigation map centered around the outputs or behaviors relevant to the Jira issue.
-
-Unlike a conventional execution flow diagram, the investigation map emphasizes **what determines the outcome**, rather than simply what executes next.
+The Investigation Explorer organizes each saved report around the outputs or behaviors relevant to the Jira issue. Expand a primary target to see the implementation that influences it and the technical knowledge that helps explain it.
 
 ### 4.1. Primary Nodes
 
@@ -143,7 +141,7 @@ They are independent investigation resources, not executable components or steps
 
 Relationships explain why a node is relevant to another node or target outcome.
 
-The investigation map supports the following conceptual relationships:
+The Explorer uses four kinds of relationship.
 
 | Relationship | Meaning |
 |---|---|
@@ -160,17 +158,9 @@ Related knowledge relationships are optional soft links between influencing node
 
 These soft links provide additional context without implying execution order or implementation dependency.
 
-### 4.5. Visualization Principles
+### 4.5. Reading and editing
 
-- Primary nodes are visually distinguishable as investigation targets.
-- Influencing nodes and knowledge nodes have distinct visual identities.
-- Relationships communicate relevance and influence rather than imposing a universal execution sequence.
-- Developers can explore each node independently.
-- Secondary relationships should not unnecessarily clutter the primary investigation map.
-- Optional related knowledge links can be exposed through node selection and node details.
-- Execution sequences may be included when useful but are not the organizing principle of the investigation.
-
-The visualization should help developers quickly understand the overall situation before examining individual implementation details.
+The sidebar lets developers select several saved investigations at once. Each report has its own expandable section with self-contained cards. Relationships connect readers to relevant implementation, knowledge, and potential impact. Developers can revise card text, add Markdown emphasis, and save the validated changes to the same investigation.
 
 ## 5. Preliminary Diagnostics
 
@@ -195,15 +185,15 @@ Recommendations and proposed solutions are optional and must not overshadow the 
 ## 6. User Workflow
 
 1. A developer opens a Jira issue.
-2. FlowLens prepares investigation instructions, Jira context, and the structured output contract.
+2. The developer selects a research method. FlowLens assembles its instructions with shared rules, custom instructions, Jira context, and the version 2 output contract.
 3. The developer provides these materials to their preferred AI.
 4. The AI identifies target outcomes and researches relevant domain knowledge.
 5. The AI investigates the source code and identifies influencing components.
 6. The AI analyzes relationships, evidence, and potential problems.
 7. The AI delivers a structured investigation report.
 8. The developer imports the report into FlowLens.
-9. FlowLens validates, visualizes, and preserves the investigation within Jira.
-10. The developer explores the findings, verifies the information, and makes informed engineering decisions.
+9. FlowLens validates and saves the import as an independent investigation within Jira.
+10. The developer opens saved investigations in the Explorer, verifies findings, and updates card text as their understanding improves.
 
 FlowLens does not directly perform AI research or modify the source code.
 
@@ -250,4 +240,4 @@ FlowLens is not primarily:
 
 FlowLens is a technical investigation workspace that transforms AI research into structured, navigable, and actionable engineering knowledge.
 
-**FlowLens turns AI-powered technical research into interactive investigation maps inside Jira, helping developers understand complex issues faster and make confident engineering decisions.**
+**FlowLens turns AI research into editable investigations inside Jira so developers can verify evidence and make informed engineering decisions.**
