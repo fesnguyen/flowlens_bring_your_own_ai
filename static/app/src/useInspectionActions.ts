@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import schemaText from '../../../shared/flowlens.schema.json?raw';
+import type { ResearchMethodId } from '../../../shared/research_methods';
 import type { ResolverDefinitions } from '../../../src/definitions';
 import { buildCopyContext, buildInspectionMaterials } from './inspection/context_builder';
 import { collectAttachments, copyPrompt } from './inspection/inspection_actions';
@@ -93,7 +94,7 @@ export function useInspectionActions() {
    *
    * @param action - 'copy' or 'export'.
    */
-  async function run(action: InspectionAction, customInstruction?: string) {
+  async function run(action: InspectionAction, method: ResearchMethodId, customInstruction?: string) {
     // STEP 1: Ignore additional clicks while an action is already running.
     if (running.current) return;
 
@@ -143,7 +144,7 @@ export function useInspectionActions() {
         return {
           invoke,
           result,
-          materials: buildInspectionMaterials(result.issue, schemaText, customInstruction),
+          materials: buildInspectionMaterials(result.issue, schemaText, customInstruction, method),
         };
       });
 

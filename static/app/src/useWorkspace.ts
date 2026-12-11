@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { applyCardChanges, type CardSave } from '../../../shared/card_edit';
+import { defaultResearchMethod, type ResearchMethodId } from '../../../shared/research_methods';
 import type { ResolverDefinitions, WorkspaceResult } from '../../../src/definitions';
 import {
   availableInvestigationName, defaultPreference, jsonBytes, maxImportPayloadBytes, summarizeInvestigation, validateInstruction,
@@ -21,8 +23,13 @@ function unwrap<T>(result: WorkspaceResult<T>): T {
 
 /** The standalone preview exercises the viewer using fictional data and in-memory edits. */
 function previewApi(): WorkspaceApi {
-  let savedReports: SavedInvestigation[] = [{ id: '0', report: mockInspection }];
-  let nextKey = 1;
+  let savedReports: SavedInvestigation[] = [
+    { id: '0', report: mockInspection, revision: 'preview-0', method: defaultResearchMethod, importedAt: '2026-12-10T09:30:00Z' },
+    { id: '1', report: {
+      ...mockInspection, investigation: { ...mockInspection.investigation, name: 'Audio follow-up' },
+    }, revision: 'preview-1', method: defaultResearchMethod, importedAt: '2026-12-10T14:20:00Z' },
+  ];
+  let nextKey = 2;
   let preference = defaultPreference;
   const list = () => savedReports.map(summarizeInvestigation);
   return {
@@ -31,15 +38,28 @@ function previewApi(): WorkspaceApi {
       const entry = savedReports.find(item => item.id === id);
       return entry ? ok(entry) : { ok: false, message: 'This investigation is no longer available.' };
     },
-    importIssueAnalysis: async ({ text }) => {
+    importIssueAnalysis: async ({ text, method }) => {
       try {
         const report = parseInspection(text, mockInspection.issue.key);
         const name = availableInvestigationName(report.investigation.name, list());
-        const saved = { id: String(nextKey++), report: { ...report, investigation: { ...report.investigation, name } } };
+        const id = String(nextKey++);
+        const saved: SavedInvestigation = { id, method, importedAt: new Date().toISOString(), revision: id,
+          report: { ...report, investigation: { ...report.investigation, name } } };
         savedReports = [...savedReports, saved];
         return ok({ flows: list(), saved });
       } catch (error) {
         return { ok: false, message: errorMessage(error, 'Could not read this report.') };
+      }
+    },
+    saveInvestigationCard: async ({ id, nodeId, revision, changes }) => {
+      const entry = savedReports.find(item => item.id === id);
+      if (!entry || entry.revision !== revision) return { ok: false, message: 'Reload the saved investigation.', reload: true };
+      try {
+        const saved = { ...entry, report: applyCardChanges(entry.report, nodeId, changes), revision: String(nextKey++) };
+        savedReports = savedReports.map(item => item.id === id ? saved : item);
+        return ok(saved);
+      } catch (error) {
+        return { ok: false, message: errorMessage(error, 'Could not save this card.') };
       }
     },
     deleteIssueFlow: async ({ id }) => {
@@ -62,6 +82,7 @@ async function connect(preview: boolean): Promise<WorkspaceApi> {
     listIssueFlows: () => invoke('listIssueFlows'),
     getIssueFlow: args => invoke('getIssueFlow', args),
     importIssueAnalysis: args => invoke('importIssueAnalysis', args),
+    saveInvestigationCard: args => invoke('saveInvestigationCard', args),
     deleteIssueFlow: args => invoke('deleteIssueFlow', args),
     getCustomInstruction: () => invoke('getCustomInstruction'),
     saveCustomInstruction: args => invoke('saveCustomInstruction', args),
@@ -83,13 +104,15 @@ export function useWorkspace(preview: boolean) {
   const [flows, setFlows] = useState<InvestigationSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string>();
-  const [detail, setDetail] = useState<Detail>();
-  const detailRequest = useRef(0);
-  const activeId = useRef<string>();
+  const [details, setDetails] = useState<Record<string, Detail>>({});
+  const [selected, setSelected] = useState<string[]>([]);
+  const selectedIds = useRef<string[]>([]);
+  const initialized = useRef(false);
+  const requests = useRef(new Map<string, symbol>());
   const [preference, setPreference] = useState<InstructionPreference>();
   const [preferenceError, setPreferenceError] = useState<string>();
   const [preferenceLoading, setPreferenceLoading] = useState(true);
-  const [mutation, setMutation] = useState<'import' | 'remove'>();
+  const [mutation, setMutation] = useState<'import' | 'remove' | 'save'>();
   const lock = useRef(false);
   const [notice, setNotice] = useState<Notice>();
 
@@ -107,20 +130,42 @@ export function useWorkspace(preview: boolean) {
     return () => { active = false; };
   }, [preview, connectionAttempt]);
 
-  const openFlow = useCallback(async (id?: string, saved?: SavedInvestigation) => {
-    const request = ++detailRequest.current;
-    activeId.current = id;
-    setDetail(id ? { id, saved } : undefined);
-    if (!api || !id || saved) return;
+  const setSelection = useCallback((ids: string[]) => {
+    selectedIds.current = ids;
+    setSelected(ids);
+    for (const id of requests.current.keys()) {
+      if (!ids.includes(id)) requests.current.delete(id);
+    }
+    setDetails(current => Object.fromEntries(Object.entries(current).filter(([id]) => ids.includes(id))));
+  }, []);
+
+  const loadFlow = useCallback(async (id: string, keepContent = false) => {
+    if (!api) return;
+    const request = Symbol();
+    requests.current.set(id, request);
+    if (!keepContent) setDetails(current => ({ ...current, [id]: { id } }));
     try {
-      const next = unwrap(await api.getIssueFlow({ id }));
-      if (detailRequest.current === request) setDetail({ id, saved: next });
+      const saved = unwrap(await api.getIssueFlow({ id }));
+      if (requests.current.get(id) === request) {
+        setDetails(current => ({ ...current, [id]: { id, saved } }));
+      }
+      return saved;
     } catch (error) {
-      if (detailRequest.current === request) {
-        setDetail({ id, error: errorMessage(error, 'Could not load this investigation.') });
+      if (keepContent) throw error;
+      if (requests.current.get(id) === request) {
+        setDetails(current => ({ ...current, [id]: { id, error: errorMessage(error, 'Could not load this investigation.') } }));
       }
     }
   }, [api]);
+
+  function toggleFlow(id: string) {
+    if (selectedIds.current.includes(id)) {
+      setSelection(selectedIds.current.filter(item => item !== id));
+    } else {
+      setSelection([...selectedIds.current, id]);
+      void loadFlow(id);
+    }
+  }
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -134,17 +179,22 @@ export function useWorkspace(preview: boolean) {
       const next = unwrap(await api.listIssueFlows());
       setIssueKey(next.issueKey);
       setFlows(next.flows);
-      const selected = next.flows.find(item => item.id === activeId.current) ?? next.flows[0];
-      void openFlow(selected?.id);
+      const available = new Set(next.flows.map(item => item.id));
+      const ids = initialized.current
+        ? selectedIds.current.filter(id => available.has(id))
+        : next.flows.slice(0, 1).map(item => item.id);
+      initialized.current = true;
+      setSelection(ids);
+      for (const id of ids) void loadFlow(id);
     } catch (error) {
       setIssueKey(undefined);
       setFlows([]);
-      void openFlow();
+      setSelection([]);
       setListError(errorMessage(error, 'Could not load saved investigations. Try again.'));
     } finally {
       setLoading(false);
     }
-  }, [api, openFlow]);
+  }, [api, loadFlow, setSelection]);
 
   const reloadPreference = useCallback(async () => {
     if (!api) return;
@@ -175,7 +225,7 @@ export function useWorkspace(preview: boolean) {
     setPreference(next);
   }
 
-  async function importFile(file: File) {
+  async function importFile(file: File, method: ResearchMethodId) {
     if (!api || lock.current) return;
     lock.current = true;
     setMutation('import');
@@ -183,19 +233,20 @@ export function useWorkspace(preview: boolean) {
     try {
       if (file.size > maxImportPayloadBytes) throw new Error('The file exceeds 450 KB. Reduce the report size.');
       const text = await file.text();
-      if (jsonBytes({ text }) > maxImportPayloadBytes) {
+      if (jsonBytes({ text, method }) > maxImportPayloadBytes) {
         throw new Error('The report exceeds the 450 KB request limit. Reduce the report size.');
       }
       let response;
       try {
-        response = await api.importIssueAnalysis({ text });
+        response = await api.importIssueAnalysis({ text, method });
       } catch {
         setNotice({ message: 'Could not confirm the import. Reload saved investigations before trying again.', error: true, reload: true });
         return;
       }
       const next = unwrap(response);
       setFlows(next.flows);
-      void openFlow(next.saved.id, next.saved);
+      setSelection([...selectedIds.current, next.saved.id]);
+      setDetails(current => ({ ...current, [next.saved.id]: { id: next.saved.id, saved: next.saved } }));
       setNotice({ message: 'Investigation saved to this issue.' });
       return true;
     } catch (error) {
@@ -214,7 +265,7 @@ export function useWorkspace(preview: boolean) {
     try {
       const next = unwrap(await api.deleteIssueFlow({ id }));
       setFlows(next);
-      if (!next.some(item => item.id === activeId.current)) void openFlow(next[0]?.id);
+      setSelection(selectedIds.current.filter(selectedId => next.some(item => item.id === selectedId)));
       setNotice({ message: 'Investigation removed from this issue.' });
       return true;
     } catch (error) {
@@ -229,8 +280,27 @@ export function useWorkspace(preview: boolean) {
     }
   }
 
+  async function saveCard(args: CardSave): Promise<WorkspaceResult<SavedInvestigation>> {
+    if (!api || lock.current) return { ok: false, message: 'Wait for the current operation to finish.' };
+    lock.current = true;
+    setMutation('save');
+    try {
+      const result = await api.saveInvestigationCard(args);
+      if (result.ok) {
+        requests.current.delete(args.id);
+        setDetails(current => ({ ...current, [args.id]: { id: args.id, saved: result.value } }));
+      }
+      return result;
+    } catch {
+      return { ok: false, message: 'Could not confirm the save. Reload this investigation before retrying.', reload: true };
+    } finally {
+      lock.current = false;
+      setMutation(undefined);
+    }
+  }
+
   return {
-    issueKey, flows, detail, loading, listError, reload, openFlow, preference, preferenceError,
+    issueKey, flows, details, selected, loading, listError, reload, toggleFlow, loadFlow, saveCard, preference, preferenceError,
     preferenceLoading, savePreference, mutation, notice, importFile, removeFlow,
     retryPreference: async () => {
       if (api) await reloadPreference();
