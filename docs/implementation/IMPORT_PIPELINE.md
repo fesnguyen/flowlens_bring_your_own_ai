@@ -4,13 +4,9 @@
 **Parent:** [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md)  
 **Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
-## Current import
-
-`useWorkspace.ts` preflights file size and serialized request size and locks the import mutation. `workspaceResolver.import` resolves trusted issue scope using an authorized Jira read. `investigationStorage.import` checks request size, calls `parseInspection(text, scope.issueKey)`, and assigns a stable saved ID and unique report name. It commits the report and updated issue directory in a revision-checked transaction. The panel opens the returned investigation after confirmation.
-
 ## Explorer import
 
-1. Capture the research method for this import as an application input. Resolve it to a supported identifier. The exact control and how it attributes a report prepared outside the current panel session remain open.
+1. Open an import confirmation after file selection. Default the import method to the current prompt method and allow it to be corrected before confirmation. Method attribution is independent of report content and uses the same supported identifiers as prompt assembly.
 2. Include that identifier in the serialized request preflight alongside the report text. Retain raw-file preflight, mutation lock, trusted Jira scope, and full version 2 validation.
 3. Assign the saved ID and import timestamp in the storage path. Preserve the existing unique-name suffix rule and report-local IDs and links. Write report and sidebar metadata together under the existing directory guard.
 4. Return the updated list and saved detail after commit. Add the new ID to the Explorer selection. Reload the directory on later visits and fetch selected records on demand.

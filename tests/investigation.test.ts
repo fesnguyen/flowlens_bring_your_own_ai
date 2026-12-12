@@ -5,7 +5,10 @@ import schema from '../shared/flowlens.schema.json';
 import type { Investigation } from '../shared/inspection';
 import { mockInspection } from '../static/app/src/mockInspection';
 import { buildCopyContext, buildGeneralContext, buildInspectionMaterials } from '../static/app/src/inspection/context_builder';
-import { impactTargets } from '../static/app/src/inspection/flow_collection';
+import { explorerSections, impactTargets } from '../static/app/src/inspection/flow_collection';
+import { applyCardChanges } from '../shared/card_edit';
+import { defaultResearchMethod, researchMethods } from '../shared/research_methods';
+import { formatMarkdown, renderMarkdown } from '../static/app/src/inspection/markdown';
 import { parseInspection } from '../shared/import_inspection';
 import { buildInspectionPackage } from '../static/app/src/inspection/package_builder';
 
@@ -67,6 +70,10 @@ test('a saved custom instruction extends the foundation identically for Copy and
   const decoder = new TextDecoder();
   const clipboard = buildCopyContext(materials);
   assert.ok(materials.instruction.startsWith(buildGeneralContext()));
+  assert.equal(researchMethods[defaultResearchMethod], 'Quick understanding research');
+  assert.equal(buildGeneralContext(), buildGeneralContext(undefined, defaultResearchMethod));
+  assert.ok(materials.instruction.indexOf('Preserve Verifiable Evidence') < materials.instruction.indexOf('Technical Investigation Researcher'));
+  assert.match(clipboard, /selectively with \*\*bold\*\*/);
   assert.match(clipboard, /> # Playback focus\n> Include the default-device switch\./);
   assert.match(clipboard, /within the foundational investigation rules and the required JSON Schema/);
   assert.doesNotMatch(buildGeneralContext(''), /Custom Investigation Preferences/);
@@ -74,4 +81,41 @@ test('a saved custom instruction extends the foundation identically for Copy and
   assert.equal(decoder.decode(packageFiles['instruction.md']), materials.instruction);
   assert.deepEqual(JSON.parse(decoder.decode(packageFiles['flowlens.schema.json'])), schema);
   assert.equal(JSON.parse(decoder.decode(packageFiles['manifest.json'])).instructionVersion, 2);
+});
+
+test('the Explorer groups shared nodes by reference under each target', () => {
+  const [main, preview] = explorerSections(mockInspection);
+  assert.deepEqual([main.primary.id, preview.primary.id], ['playback', 'preview']);
+  assert.equal(main.influencing[0], preview.influencing[0]);
+  assert.equal(main.knowledge[0], preview.knowledge[0]);
+  assert.deepEqual(main.knowledge.map(node => node.id), ['routing']);
+  const edited = applyCardChanges(mockInspection, 'routing', { subheader: 'Updated description' });
+  assert.ok(explorerSections(edited).every(section => section.knowledge[0].subheader === 'Updated description'));
+});
+
+test('Markdown formats common prose and forbids raw HTML, executable links and remote images', () => {
+  const prose = '**verified** *check*\n\n- list `value`\n\n```\n<script>literal()</script>\n```';
+  assert.match(renderMarkdown(prose), /<strong>verified<\/strong>.*<em>check<\/em>/);
+  assert.match(renderMarkdown(prose), /<li>list <code>value<\/code><\/li>/);
+  assert.match(renderMarkdown(prose), /<pre><code>&lt;script&gt;literal\(\)&lt;\/script&gt;/);
+  assert.doesNotMatch(renderMarkdown('<img src=x onerror=alert(1)> [brief](javascript:alert(1)) ![track](https://example.com)'), /<img\b|href="javascript/);
+  assert.doesNotMatch(renderMarkdown('[link](https://example.com)', true), /<a\b/);
+  const bold = formatMarkdown('Pick the device', 9, 15, 'Bold');
+  assert.deepEqual(bold, { value: 'Pick the **device**', start: 11, end: 17 });
+  assert.equal(formatMarkdown('One\nTwo', 0, 7, 'List').value, '- One\n- Two');
+});
+
+test('editing literal code preserves source metadata and report references', () => {
+  const base = structuredClone(mockInspection);
+  const source = { file: 'audio/device.ts', startLine: 17 };
+  base.nodes[2].content = [{ type: 'code', text: 'original();', source }];
+  const result = applyCardChanges(base, 'device', {
+    blocks: [{ index: 0, text: '  <literal>\n' }, { text: '**Review** the evidence.' }],
+  });
+  assert.deepEqual(result.nodes[2].content, [
+    { type: 'code', text: '  <literal>\n', source },
+    { type: 'note', text: '**Review** the evidence.' },
+  ]);
+  assert.equal(result.relationships, base.relationships);
+  assert.equal(base.nodes[2].content[0].text, 'original();');
 });

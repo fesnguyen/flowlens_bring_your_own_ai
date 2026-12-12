@@ -72,7 +72,9 @@ const workspace = workspaceResolver(forgeStorage, jira);
 export const handler = makeResolver<ResolverDefinitions>({
   listIssueFlows: ({ context }) => workspace.list(context),
   getIssueFlow: ({ context, payload }) => workspace.get(context, payload?.id),
-  importIssueAnalysis: ({ context, payload }) => workspace.import(context, payload?.text),
+  importIssueAnalysis: ({ context, payload }) => workspace.import(context, payload?.text, payload?.method),
+  saveInvestigationCard: ({ context, payload }) =>
+    workspace.save(context, payload?.id, payload?.nodeId, payload?.revision, payload?.changes),
   deleteIssueFlow: ({ context, payload }) => workspace.remove(context, payload?.id),
   getCustomInstruction: ({ context }) => workspace.getInstruction(context),
   saveCustomInstruction: ({ context, payload }) => workspace.saveInstruction(context, payload?.text, payload?.revision),

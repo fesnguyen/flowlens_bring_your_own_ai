@@ -24,11 +24,12 @@ function savedId(id: unknown): string {
   return id;
 }
 
-async function result<T>(operation: () => Promise<T>, fallback: string): Promise<WorkspaceResult<T>> {
+async function result<T>(operation: () => Promise<T>, fallback: string, reload = false): Promise<WorkspaceResult<T>> {
   try {
     return { ok: true, value: await operation() };
   } catch (error) {
-    return { ok: false, message: error instanceof WorkspaceError ? error.message : fallback };
+    const message = error instanceof WorkspaceError ? error.message : fallback;
+    return { ok: false, message, ...((error instanceof WorkspaceError ? error.reload : reload) && { reload: true }) };
   }
 }
 
@@ -59,8 +60,15 @@ export function workspaceResolver(store: InvestigationStore, jira: Pick<JiraInsp
     get: (context: ForgeContext, id: unknown) => result(async () =>
       storage.get(await issueScope(context), savedId(id)), 'Could not load this investigation. Reload the saved investigations and try again.'),
 
-    import: (context: ForgeContext, text: unknown) => result(async () =>
-      storage.import(await issueScope(context), text), 'Could not confirm the import. Reload saved investigations before importing the file again.'),
+    import: (context: ForgeContext, text: unknown, method?: unknown) => result(async () =>
+      storage.import(await issueScope(context), text, method), 'Could not confirm the import. Reload saved investigations before importing the file again.'),
+
+    save: (context: ForgeContext, id: unknown, nodeId: unknown, revision: unknown, changes: unknown) => result(async () => {
+      if (typeof revision !== 'string' || !uuid.test(revision)) {
+        throw new WorkspaceError('Reload this investigation before saving.', true);
+      }
+      return storage.save(await issueScope(context), savedId(id), nodeId, revision, changes);
+    }, 'Could not confirm the save. Reload the investigation before retrying.', true),
 
     remove: (context: ForgeContext, id: unknown) => result(async () =>
       storage.remove(await issueScope(context), savedId(id)), 'Could not confirm removal. Reload saved investigations and try again.'),

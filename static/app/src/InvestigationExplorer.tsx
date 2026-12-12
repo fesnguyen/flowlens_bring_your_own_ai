@@ -1,0 +1,213 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, Pencil } from 'lucide-react';
+import type { Investigation, InvestigationNode } from '../../../shared/inspection';
+import type { SavedInvestigation } from '../../../shared/workspace';
+import { CardEditor, type SaveCard } from './CardEditor';
+import { CardContent } from './CardContent';
+import { Markdown } from './Markdown';
+import { explorerSections, impactTargets } from './inspection/flow_collection';
+
+const categoryNames = { primary: 'Primary', influencing: 'Influencing', knowledge: 'Knowledge' };
+type Group = 'influencing' | 'knowledge';
+
+function occurrence(primary: string, node: string) {
+  return JSON.stringify([primary, node]);
+}
+
+function groupKey(primary: string, kind: Group) {
+  return occurrence(primary, kind) + ':group';
+}
+
+function Toggle({ name, open, onToggle, children }: {
+  name?: string;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  const Icon = open ? ChevronDown : ChevronRight;
+  return (
+    <button type="button" className="explorer-toggle" aria-label={name} aria-expanded={open} onClick={onToggle}>
+      <Icon size={16} aria-hidden="true" />{children}
+    </button>
+  );
+}
+
+function Summary({ report }: { report: Investigation }) {
+  const { summary, repository, revision } = report.investigation;
+  return (
+    <div className="investigation-summary">
+      <Markdown text={summary} />
+      {(repository || revision) && <p className="report-origin">
+        {repository && <code>{repository}</code>}{repository && revision && ' / '}{revision && <code>{revision}</code>}
+      </p>}
+      {report.diagnostics?.map((diagnostic, index) => (
+        <details className="node-content-block" key={index}>
+          <summary><Markdown text={diagnostic.summary} inline /></summary>
+          {diagnostic.status && <p>AI assessment: {diagnostic.status}</p>}
+          {diagnostic.evidence && <Markdown text={diagnostic.evidence} />}
+          {diagnostic.nodeIds?.map(id => <p key={id}>{report.nodes.find(node => node.id === id)?.title}</p>)}
+        </details>
+      ))}
+      {!!report.remainingQuestions?.length && <details className="node-content-block">
+        <summary>Remaining questions</summary>
+        <ul>{report.remainingQuestions.map((question, index) => <li key={index}><Markdown text={question} inline /></li>)}</ul>
+      </details>}
+    </div>
+  );
+}
+
+export function InvestigationExplorer({ saved, disabled, expansion, onDirty, onSave, onRefresh }: {
+  saved: SavedInvestigation;
+  disabled: boolean;
+  expansion?: { open: boolean };
+  onDirty: (dirty: boolean) => void;
+  onSave: SaveCard;
+  onRefresh: () => Promise<SavedInvestigation | undefined>;
+}) {
+  const { report } = saved;
+  const sections = useMemo(() => explorerSections(report), [report]);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [expandDefault, setExpandDefault] = useState<boolean>();
+  const [activeImpact, setActiveImpact] = useState<string>();
+  const [focus, setFocus] = useState<{ key: string }>();
+  const anchors = useRef(new Map<string, HTMLElement>());
+  const [editing, setEditing] = useState<string>();
+  const dirty = useRef(false);
+  const impacted = useMemo(() => impactTargets(report, activeImpact), [report, activeImpact]);
+
+  function open(key: string, initial = false) {
+    return expanded[key] ?? expandDefault ?? initial;
+  }
+
+  function toggle(key: string, initial = false) {
+    setExpanded(current => ({ ...current, [key]: !open(key, initial) }));
+  }
+
+  const previousExpansion = useRef(expansion);
+  useEffect(() => {
+    if (!expansion || previousExpansion.current === expansion) return;
+    previousExpansion.current = expansion;
+    setExpanded({});
+    setExpandDefault(expansion.open);
+  }, [expansion]);
+
+  function navigate(nodeId: string, from: string) {
+    const contains = (section: typeof sections[number]) =>
+      section.primary.id === nodeId || section.influencing.some(node => node.id === nodeId)
+        || section.knowledge.some(node => node.id === nodeId);
+    const section = sections.find(item => item.primary.id === from && contains(item)) ?? sections.find(contains);
+    if (!section) return;
+    const primary = section.primary.id;
+    const key = occurrence(primary, nodeId);
+    const group = section.influencing.some(node => node.id === nodeId) ? 'influencing' : 'knowledge';
+    setExpanded(current => ({
+      ...current, report: true, [occurrence(primary, primary)]: true,
+      ...(nodeId !== primary && { [groupKey(primary, group)]: true }),
+      [key + ':body']: true,
+    }));
+    setFocus({ key });
+  }
+
+  useEffect(() => {
+    if (!focus) return;
+    const anchor = anchors.current.get(focus.key);
+    anchor?.focus({ preventScroll: true });
+    anchor?.scrollIntoView({ block: 'nearest' });
+  }, [focus]);
+
+  function card(node: InvestigationNode, primary: string, isPrimary = false) {
+    const key = occurrence(primary, node.id);
+    const bodyKey = key + ':body';
+    const bodyOpen = open(bodyKey);
+    const editingThis = editing === key;
+
+    return (
+      <article key={node.id} className={'node-card card-' + node.kind} tabIndex={-1}
+        ref={element => {
+          if (element) anchors.current.set(key, element);
+          else anchors.current.delete(key);
+        }}>
+        <div className="node-card-header">
+          <Toggle name={'Details for ' + node.title} open={bodyOpen} onToggle={() => {
+            if (!bodyOpen) setActiveImpact(node.id);
+            toggle(bodyKey);
+          }}>
+            <span className="card-category">{categoryNames[node.kind]}</span>
+            <strong><Markdown text={node.title} inline /></strong>
+          </Toggle>
+          {impacted.has(node.id) && <span className="impact-label">Potential impact</span>}
+          <button className="button button-quiet edit-card" type="button" disabled={disabled || editingThis}
+            aria-label={'Edit ' + node.title} onClick={() => {
+              if (dirty.current && !window.confirm('Discard unsaved card changes?')) return;
+              dirty.current = false;
+              onDirty(false);
+              setExpanded(current => ({ ...current, [bodyKey]: true }));
+              setEditing(key);
+            }}><Pencil size={14} aria-hidden="true" /> Edit</button>
+        </div>
+        {node.subheader && !bodyOpen && <p className="card-description"><Markdown text={node.subheader} inline /></p>}
+        <div hidden={!bodyOpen} className="node-card-body">
+          {(bodyOpen || editingThis) && <CardContent node={node} report={report} onSelect={id => {
+            setActiveImpact(node.id);
+            navigate(id, primary);
+          }} />}
+          {editingThis && <CardEditor saved={saved} node={node} disabled={disabled}
+            onRefresh={onRefresh} onSave={onSave}
+            onDirty={value => { dirty.current = value; onDirty(value); }} onClose={() => {
+              dirty.current = false;
+              onDirty(false);
+              setEditing(undefined);
+            }} />}
+        </div>
+        {isPrimary && <span className="sr-only">Investigation target</span>}
+      </article>
+    );
+  }
+
+  function group(primary: string, kind: Group, nodes: InvestigationNode[]) {
+    if (!nodes.length) return null;
+    const key = groupKey(primary, kind);
+    const groupOpen = open(key, true);
+    return (
+      <section className={'node-group group-' + kind}>
+        <Toggle open={groupOpen} onToggle={() => toggle(key, true)}>
+          <strong>{kind === 'influencing' ? 'Influencing implementation' : 'Technical knowledge'}</strong>
+          <span className="group-count" aria-label={nodes.length + ' nodes'}>{nodes.length}</span>
+        </Toggle>
+        <div className="group-cards" hidden={!groupOpen}>{nodes.map(node => card(node, primary))}</div>
+      </section>
+    );
+  }
+
+  const reportOpen = open('report', true);
+  return (
+    <section className="investigation">
+      <header className="investigation-header">
+        <h2>
+          <Toggle open={reportOpen} onToggle={() => toggle('report', true)}>{report.investigation.name}</Toggle>
+        </h2>
+      </header>
+      <div className="investigation-body" hidden={!reportOpen}>
+        <Summary report={report} />
+        {sections.map(({ primary, influencing, knowledge }) => {
+          const key = occurrence(primary.id, primary.id);
+          const sectionOpen = open(key, true);
+          return (
+            <section key={primary.id} className="primary-section">
+              <div className="primary-heading">
+                <Toggle name={'Target section for ' + primary.title} open={sectionOpen} onToggle={() => toggle(key, true)}>
+                  <span className="sr-only">Target section for </span>{primary.title}
+                </Toggle>
+              </div>
+              <div className="primary-body" hidden={!sectionOpen}>
+                {card(primary, primary.id, true)}
+                {group(primary.id, 'influencing', influencing)}
+                {group(primary.id, 'knowledge', knowledge)}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

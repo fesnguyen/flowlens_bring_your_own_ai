@@ -1,9 +1,11 @@
+import type { CardSave } from '../shared/card_edit';
+import type { ResearchMethodId } from '../shared/research_methods';
 import type { InvestigationSummary, InstructionPreference, SavedInvestigation } from '../shared/workspace';
 import type { InspectionIssueContext } from '../static/app/src/inspection/issue_context';
 
 export type IssueAttachment = { id: string; filename: string; size?: number };
 
-export type ResolverFailure = { ok: false; message: string };
+export type ResolverFailure = { ok: false; message: string; reload?: true };
 
 export type IssueResult = ResolverFailure | {
   ok: true;
@@ -22,7 +24,8 @@ export type WorkspaceResult<T> = ResolverFailure | { ok: true; value: T };
 export type ResolverDefinitions = {
   listIssueFlows: () => WorkspaceResult<{ issueKey: string; flows: InvestigationSummary[] }>;
   getIssueFlow: (args: { id: string }) => WorkspaceResult<SavedInvestigation>;
-  importIssueAnalysis: (args: { text: string }) => WorkspaceResult<{ flows: InvestigationSummary[]; saved: SavedInvestigation }>;
+  importIssueAnalysis: (args: { text: string; method: ResearchMethodId }) => WorkspaceResult<{ flows: InvestigationSummary[]; saved: SavedInvestigation }>;
+  saveInvestigationCard: (args: CardSave) => WorkspaceResult<SavedInvestigation>;
   deleteIssueFlow: (args: { id: string }) => WorkspaceResult<InvestigationSummary[]>;
   getCustomInstruction: () => WorkspaceResult<InstructionPreference>;
   saveCustomInstruction: (args: InstructionPreference) => WorkspaceResult<InstructionPreference>;

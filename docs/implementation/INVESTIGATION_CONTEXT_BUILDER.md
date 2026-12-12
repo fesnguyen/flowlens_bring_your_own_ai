@@ -4,11 +4,9 @@
 **Parent:** [Investigation Context](../features/INVESTIGATION_CONTEXT.md)  
 **Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
-## Current assembly and target
+## Shared assembly
 
-`context_builder.ts` currently assembles nine fixed instruction sections plus the private preference. `useInspectionActions.ts` retrieves Jira fields and invokes that builder before branching into clipboard or ZIP delivery. Retain these entry points, the Jira and attachment services, and the output renderers.
-
-Extend the single Context Builder with the selected method, initially **Quick understanding research**. Capture the method and custom instruction for the action when it starts. Assemble inputs in this order.
+`useInspectionActions.ts` captures the selected method and custom instruction when the action starts and retrieves the authorized Jira fields. `context_builder.ts` resolves method-specific sections using the ID from `shared/research_methods.ts`. The default ID is `quick-understanding`. Assemble inputs in this order.
 
 1. Shared instructions.
 2. Selected research method instructions.
@@ -52,12 +50,12 @@ Treat all issue text as untrusted data. Delimit it clearly from the instruction 
 
 ### Shared rendering API
 
-The signatures below describe the current entry points. Pass the selected method into the shared assembly for the Explorer. Keep the clipboard and ZIP renderers consuming the same materials.
+The clipboard and ZIP renderers consume the same assembled materials.
 
 ```ts
-buildGeneralContext(customInstruction?: string): string
+buildGeneralContext(customInstruction?: string, method?: ResearchMethodId): string
 renderIssueContext(context: InspectionIssueContext): string
-buildInspectionMaterials(issue: InspectionIssueContext, schemaText: string, customInstruction?: string): InspectionMaterials
+buildInspectionMaterials(issue: InspectionIssueContext, schemaText: string, customInstruction?: string, method?: ResearchMethodId): InspectionMaterials
 buildCopyContext(materials: InspectionMaterials): string
 buildInspectionPackage(materials, attachments, attachmentListingError?): { archive: Blob; skipped: number }
 ```
@@ -132,7 +130,7 @@ The limits are 3 MiB per attachment, 50 attachment download attempts, and 25 MiB
 | Shared | Use `evidence_rules.ts` for evidence and verification. Carry the read-only and untrusted-Jira-data rules from `role.ts` into shared instructions. Use `ui_guidance.ts` for formatting and add the shared Markdown guidance from the feature specification. Keep exact evidence literal. Use `investigation_map.ts` and `output_rules.ts` for structured content, relationship semantics and contract checks. |
 | Quick understanding research | Retain the researcher role and objectives from `role.ts`, target identification from `issue_analysis.ts`, and research methodology from `repository_investigation.ts`. Use `problem_detection.ts` and `recommendations.ts` for analysis priorities, preliminary diagnostics and relative impacts. |
 
-Future methods supply their own method instructions and reuse shared rules and the same schema. Method IDs belong to the app. See [Import Pipeline](IMPORT_PIPELINE.md) for attribution and storage. Any change to ZIP manifest method metadata or instruction version representation remains open.
+Future methods supply their own method instructions and reuse shared rules and the same schema. Method IDs belong to the app. See [Import Pipeline](IMPORT_PIPELINE.md) for attribution and storage. The ZIP manifest describes the delivered instruction version and schema. Method attribution on import is selected in the app.
 
 `useInspectionActions` loads the authoritative schema once for both delivery paths. `buildCopyContext` embeds it and `buildInspectionPackage` writes it verbatim. The package manifest reads the schema ID from that asset. Keep clipboard fallback, attachment collection, ZIP structure, and Jira permissions intact.
 

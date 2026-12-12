@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { defaultResearchMethod } from '../shared/research_methods';
 import type { Investigation } from '../shared/inspection';
 import {
   investigationStorage, type InvestigationStore, type RecordChange, type RecordValue,
@@ -54,7 +55,10 @@ test('a saved report reloads as a single investigation by stable Jira issue ID',
   const reopened = investigationStorage(store);
   const renamedIssue = { ...issue, issueKey: 'NEW-1' };
   const reports = await reopened.list(renamedIssue);
-  assert.deepEqual(reports, [{ id: imported.saved.id, name: 'Audio' }]);
+  assert.deepEqual(reports, [{
+    id: imported.saved.id, name: 'Audio', method: defaultResearchMethod, importedAt: imported.saved.importedAt,
+  }]);
+  assert.ok(imported.saved.importedAt && Number.isFinite(Date.parse(imported.saved.importedAt)));
   const saved = await reopened.get(renamedIssue, reports[0].id);
   assert.deepEqual(saved, imported.saved);
   assert.deepEqual(saved.report, input);
@@ -168,7 +172,8 @@ test('resolver derives tenant, issue and account scope and checks Jira permissio
   const context = { cloudId: issue.tenant, accountId: 'u1', extension: { issue: { id: issue.issueId } } };
   const first = await resolver.import(context, JSON.stringify(analysis()));
   assert.ok(first.ok);
-  const { id } = first.value.saved;
+  const { id, revision } = first.value.saved;
+  const edit = { title: 'New title' };
   const otherIssue = { ...context, extension: { issue: { id: '102' } } };
   const otherTenant = { ...context, cloudId: 'tenant-2' };
   for (const other of [otherIssue, otherTenant]) {
@@ -176,6 +181,7 @@ test('resolver derives tenant, issue and account scope and checks Jira permissio
     assert.ok(listed.ok);
     assert.deepEqual(listed.value.flows, []);
     assert.equal((await resolver.get(other, id)).ok, false);
+    assert.equal((await resolver.save(other, id, 'device', revision, edit)).ok, false);
     const removal = await resolver.remove(other, id);
     assert.deepEqual(removal, { ok: true, value: [] });
   }
@@ -191,7 +197,7 @@ test('resolver derives tenant, issue and account scope and checks Jira permissio
 
   status = 403;
   const requests = [resolver.list(context), resolver.get(context, id), resolver.remove(context, id),
-    resolver.import(context, JSON.stringify(analysis()))];
+    resolver.import(context, JSON.stringify(analysis())), resolver.save(context, id, 'device', revision, edit)];
   for (const response of await Promise.all(requests)) {
     assert.equal(response.ok, false);
     assert.ok(!response.ok && response.message.includes('permissions'));
@@ -199,4 +205,97 @@ test('resolver derives tenant, issue and account scope and checks Jira permissio
   assert.equal(store.writes, 2);
   assert.equal((await resolver.list({ ...context, extension: undefined })).ok, false);
   assert.equal((await resolver.getInstruction({ ...context, accountId: undefined })).ok, false);
+});
+
+test('card edits preserve metadata, node identity and relationships after reload', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const { saved } = await service.import(issue, JSON.stringify(analysis()), defaultResearchMethod);
+  const { saved: other } = await service.import(issue, JSON.stringify(analysis()), defaultResearchMethod);
+  assert.notEqual(other.id, saved.id);
+  assert.ok(other.importedAt && saved.importedAt && other.importedAt >= saved.importedAt);
+  assert.deepEqual((await service.list(issue)).map(item => item.method), [defaultResearchMethod, defaultResearchMethod]);
+  await assert.rejects(service.import(issue, JSON.stringify(analysis()), 'unknown'), /valid research method/);
+
+  const changed = await service.save(issue, saved.id, 'device', saved.revision, {
+    responsibility: '**Verified** device selection.',
+    executionScenarios: ['Opens default output first.'],
+    blocks: [{ text: '- First note' }],
+  });
+  const savedAgain = await investigationStorage(store).get({ ...issue, issueKey: 'MOVED-1' }, saved.id);
+  assert.deepEqual(savedAgain, changed);
+  assert.notEqual(changed.revision, saved.revision);
+  assert.equal(changed.method, saved.method);
+  assert.equal(changed.importedAt, saved.importedAt);
+  assert.equal(changed.report.nodes.find(node => node.id === 'device')?.content?.[0].text, '- First note');
+  assert.deepEqual(changed.report.relationships, saved.report.relationships);
+  assert.deepEqual(await service.get(issue, other.id), other);
+});
+
+test('legacy reports load and edit without backfilled import metadata', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const { saved } = await service.import(issue, JSON.stringify(analysis()));
+  const key = [...store.records.keys()].find(key => key.endsWith(':' + saved.id));
+  assert.ok(key);
+  store.records.set(key, { revision: saved.revision, data: { id: saved.id, report: saved.report } });
+  const directoryKey = [...store.records.keys()].find(item => item !== key);
+  assert.ok(directoryKey);
+  const directory = store.records.get(directoryKey);
+  assert.ok(directory);
+  store.records.set(directoryKey, { ...directory, data: { flows: [{ id: saved.id, name: 'Audio' }] } });
+  assert.deepEqual(await service.list(issue), [{ id: saved.id, name: 'Audio' }]);
+  const updated = await service.save(issue, saved.id, 'routing', saved.revision, { subheader: null });
+  assert.equal(updated.method, undefined);
+  assert.equal(updated.importedAt, undefined);
+  assert.equal(updated.report.nodes.find(node => node.id === 'routing')?.subheader, undefined);
+});
+
+test('invalid card changes and request and record size limits preserve the existing report', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const { saved } = await service.import(issue, JSON.stringify(analysis()));
+  const edit = (changes: unknown) => service.save(issue, saved.id, 'device', saved.revision, changes);
+  await assert.rejects(edit({ kind: 'knowledge' }), /cannot be edited/);
+  await assert.rejects(edit({ expectedBehavior: 'Wrong kind' }), /cannot be edited/);
+  await assert.rejects(edit({ title: '' }), /title is too short/);
+  await assert.rejects(edit({ blocks: [{ index: 99, text: 'Missing' }] }), /block reference/);
+  await assert.rejects(edit({ blocks: [{ text: 'x'.repeat(230 * 1024) }] }), /220 KiB/);
+  await assert.rejects(edit({ blocks: [{ text: 'x'.repeat(450_001) }] }), /450 KB/);
+  assert.deepEqual(await service.get(issue, saved.id), saved);
+  assert.equal(store.writes, 1);
+});
+
+test('concurrent card edits reject stale revisions and preserve the winning change', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const { saved } = await service.import(issue, JSON.stringify(analysis()));
+  const edit = (title: string) => service.save(issue, saved.id, 'device', saved.revision, { title });
+  const outcomes = await Promise.allSettled([edit('First change'), edit('Second change')]);
+  const winner = outcomes.find(result => result.status === 'fulfilled');
+  const loser = outcomes.find(result => result.status === 'rejected');
+  assert.ok(winner && loser);
+  assert.match(loser.reason.message, /changed in another tab/);
+  assert.deepEqual(await service.get(issue, saved.id), winner.value);
+});
+
+test('a save cannot resurrect a deleted report and a racing removal cannot erase a winning edit', async () => {
+  for (const saveFirst of [false, true]) {
+    const store = new TransactionStore();
+    const service = investigationStorage(store);
+    const { saved } = await service.import(issue, JSON.stringify(analysis()));
+    const edit = () => service.save(issue, saved.id, 'device', saved.revision, { title: 'Confirmed change' });
+    const remove = () => service.remove(issue, saved.id);
+    const order = saveFirst ? [edit(), remove()] : [remove(), edit()];
+    const [winner, loser] = await Promise.allSettled(order);
+    assert.equal(winner.status, 'fulfilled');
+    assert.equal(loser.status, 'rejected');
+    assert.ok(store.conflicts > 0);
+    if (saveFirst) {
+      assert.equal((await service.get(issue, saved.id)).report.nodes.find(node => node.id === 'device')?.title, 'Confirmed change');
+    } else {
+      await assert.rejects(service.get(issue, saved.id), /no longer available/);
+      assert.deepEqual(await service.list(issue), []);
+    }
+  }
 });

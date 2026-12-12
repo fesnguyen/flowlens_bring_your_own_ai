@@ -1,75 +1,61 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle, ArrowDownToLine, Check, Copy, GitBranch, GitFork, LoaderCircle, Trash2, Upload, X,
 } from 'lucide-react';
-import type { Investigation } from '../../../shared/inspection';
+import { defaultResearchMethod, researchMethods, type ResearchMethodId } from '../../../shared/research_methods';
 import type { InvestigationSummary } from '../../../shared/workspace';
-import { FlowDiagram } from './FlowDiagram';
+import { InvestigationExplorer } from './InvestigationExplorer';
 import { InstructionSettings } from './InstructionSettings';
-import { NodeDetails } from './NodeDetails';
 import { useInspectionActions, type InspectionAction } from './useInspectionActions';
 import { useWorkspace } from './useWorkspace';
 
-const narrowPanel = '(max-width: 1020px)';
 const inspectionActions = [
   { action: 'copy', label: 'Copy Inspection Prompt', compact: 'Copy prompt', busy: 'Copying…', icon: Copy },
   { action: 'export', label: 'Export Inspection Package', compact: 'Export package', busy: 'Exporting…', icon: ArrowDownToLine },
 ] as const;
 
-function FlowSelector({ flows, selected, onSelect, children }: {
-  flows: InvestigationSummary[];
-  selected?: string;
-  onSelect: (id: string) => void;
-  children: React.ReactNode;
+function MethodPicker({ method, onChange, disabled }: {
+  method: ResearchMethodId;
+  onChange: (method: ResearchMethodId) => void;
+  disabled?: boolean;
 }) {
   return (
-    <nav className="flow-selector" aria-label="Saved investigations">
-      <div className="flow-sidebar-heading"><h2>Saved investigations</h2><span>{flows.length}</span></div>
-      <ul className="flow-list">
-        {flows.map(flow => (
-          <li key={flow.id}>
-            <button className="flow-option" type="button" aria-current={selected === flow.id} onClick={() => onSelect(flow.id)}>
-              <GitBranch size={15} aria-hidden="true" />
-              <span className="flow-option-info">
-                <strong>{flow.name}</strong>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="flow-select">
-        <label htmlFor="flow-choice">Saved investigation</label>
-        <select id="flow-choice" value={selected ?? flows[0].id} onChange={event => onSelect(event.currentTarget.value)}>
-          {flows.map(flow => <option key={flow.id} value={flow.id}>{flow.name}</option>)}
-        </select>
-      </div>
-      {children}
-    </nav>
+    <label className="method-picker">
+      Research method
+      <select value={method} disabled={disabled} onChange={event => onChange(event.currentTarget.value as ResearchMethodId)}>
+        {Object.entries(researchMethods).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+    </label>
   );
 }
 
-function InvestigationSummarySection({ report }: { report: Investigation }) {
+const importDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function InvestigationRow({ flow, checked, disabled, onToggle, onRemove }: {
+  flow: InvestigationSummary;
+  checked: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+  onRemove: () => void;
+}) {
+  const name = flow.method && researchMethods[flow.method] || 'Unknown method';
+  const date = flow.importedAt && Number.isFinite(Date.parse(flow.importedAt))
+    ? importDate.format(new Date(flow.importedAt))
+    : 'Unknown import date';
+
   return (
-    <section className="flow-conclusion" aria-labelledby="conclusion-heading">
-      <div className="conclusion-heading">
-        <h2 id="conclusion-heading">Investigation summary</h2>
-      </div>
-      <p>{report.investigation.summary}</p>
-      {report.diagnostics?.map((diagnostic, index) => (
-        <details className="conclusion-evidence" key={index}>
-          <summary>{diagnostic.summary}</summary>
-          {diagnostic.status && <p>AI assessment: {diagnostic.status}</p>}
-          {diagnostic.evidence && <p>{diagnostic.evidence}</p>}
-          {diagnostic.nodeIds?.map(id => <p key={id}>{report.nodes.find(node => node.id === id)?.title}</p>)}
-        </details>
-      ))}
-      {Boolean(report.remainingQuestions?.length) && (
-        <details className="conclusion-evidence">
-          <summary>Remaining questions</summary>
-          <ul>{report.remainingQuestions?.map((question, index) => <li key={index}>{question}</li>)}</ul>
-        </details>
-      )}
-    </section>
+    <li className="investigation-row">
+      <label className="investigation-choice" title={name + ' · ' + date + ' · ' + flow.name}>
+        <input type="checkbox" checked={checked} onChange={onToggle} disabled={disabled} />
+        <span className="investigation-label">
+          <strong>{name}</strong>
+          <small>{date}</small>
+          <span className="sr-only">{flow.name}</span>
+        </span>
+      </label>
+      <button className="button icon-button button-quiet" type="button" aria-label={'Remove ' + flow.name}
+        disabled={disabled} onClick={onRemove}><Trash2 size={15} aria-hidden="true" /></button>
+    </li>
   );
 }
 
@@ -87,29 +73,25 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
   );
 }
 
-/** Coordinate Jira workspace requests, inspection actions and the selected graph node. */
+/** Coordinate Jira workspace requests, report selection and inspection actions. */
 export default function App() {
   const preview = window.self === window.top;
   const workspace = useWorkspace(preview);
-  const { loading, listError, issueKey, detail, flows, preference, mutation } = workspace;
+  const { loading, listError, issueKey, details, selected, flows, preference, mutation } = workspace;
   const { busy, feedback, run, dismissFeedback } = useInspectionActions();
-  const [selection, setSelection] = useState<{ flowId: string; nodeId?: string }>();
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [method, setMethod] = useState<ResearchMethodId>(defaultResearchMethod);
+  const [pendingImport, setPendingImport] = useState<{ file: File; method: ResearchMethodId }>();
   const [confirmRemoval, setConfirmRemoval] = useState<string>();
   const [removalError, setRemovalError] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [expansion, setExpansion] = useState<{ open: boolean }>();
+  const dirtyReports = useRef(new Set<string>());
   const importInput = useRef<HTMLInputElement>(null);
   const promptField = useRef<HTMLTextAreaElement>(null);
   const actionTrigger = useRef<HTMLElement>();
-  const inspector = useRef<HTMLElement>(null);
-  const lastNodeButton = useRef<HTMLButtonElement>();
-  const report = detail?.saved?.report;
-  const provenance = report?.investigation;
-  const defaultNode = report?.nodes.find(node => node.kind === 'primary')?.id;
-  const selectedId = selection && selection.flowId === detail?.id ? selection.nodeId : defaultNode;
-  const selectedNode = report?.nodes.find(node => node.id === selectedId);
 
   const canInspect = Boolean(!preview && issueKey && preference && !workspace.preferenceLoading && !loading && !busy);
-  const canImport = Boolean(issueKey && !loading && !mutation);
+  const canImport = Boolean(issueKey && !loading && !mutation && !pendingImport);
 
   useEffect(() => {
     if (feedback?.prompt) {
@@ -119,41 +101,23 @@ export default function App() {
   }, [feedback?.prompt]);
 
   useEffect(() => {
-    if (drawerOpen && selectedNode && window.matchMedia(narrowPanel).matches) {
-      inspector.current?.querySelector<HTMLElement>('#inspector-heading')?.focus({ preventScroll: true });
-    }
-  }, [drawerOpen, selectedNode]);
+    const confirmLeave = (event: BeforeUnloadEvent) => {
+      if (!dirtyReports.current.size) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', confirmLeave);
+    return () => window.removeEventListener('beforeunload', confirmLeave);
+  }, []);
 
-  const selectNode = useCallback((id: string, trigger?: HTMLButtonElement) => {
-    if (!detail?.id) return;
-    if (trigger) lastNodeButton.current = trigger;
-    setSelection({ flowId: detail.id, nodeId: id });
-    setDrawerOpen(true);
-  }, [detail?.id]);
-
-  function closeDetails() {
-    setDrawerOpen(false);
-    if (detail?.id) setSelection({ flowId: detail.id });
-    lastNodeButton.current?.focus({ preventScroll: true });
-  }
-
-  function resetNodeSelection() {
-    setSelection(undefined);
-    setDrawerOpen(false);
-    setConfirmRemoval(undefined);
-    setRemovalError(false);
-    lastNodeButton.current = undefined;
-  }
-
-  function selectFlow(id: string) {
-    if (id === detail?.id) return;
-    resetNodeSelection();
-    void workspace.openFlow(id);
+  function confirmDiscard(id?: string) {
+    const dirty = id === undefined ? dirtyReports.current.size : dirtyReports.current.has(id);
+    return !dirty || window.confirm('Discard unsaved card changes?');
   }
 
   function prepare(action: InspectionAction, button: HTMLElement) {
     actionTrigger.current = button;
-    void run(action, preference?.text);
+    void run(action, method, preference?.text);
   }
 
   const activeNotice = workspace.notice;
@@ -166,6 +130,7 @@ export default function App() {
           {issueKey && <span className="issue-key">{issueKey}</span>}
           {preview && <span className="sample-label">Preview</span>}
         </div>
+        <MethodPicker method={method} onChange={setMethod} disabled={Boolean(busy)} />
         <div className="header-actions" aria-label="Investigation actions">
           {inspectionActions.map(({ action, label, compact, busy: busyLabel, icon: Icon }) => (
             <button key={action} type="button" className="button button-quiet" aria-label={label}
@@ -186,10 +151,21 @@ export default function App() {
         onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
-          if (file && canImport) {
-            void workspace.importFile(file).then(saved => { if (saved) resetNodeSelection(); });
-          }
+          if (file && canImport) setPendingImport({ file, method });
         }} />
+
+      {pendingImport && (
+        <section className="import-confirmation" aria-label="Confirm investigation import">
+          <strong>{pendingImport.file.name}</strong>
+          <MethodPicker method={pendingImport.method} disabled={Boolean(mutation)}
+            onChange={chosen => setPendingImport(current => current && { ...current, method: chosen })} />
+          <button type="button" className="button" disabled={Boolean(mutation)} onClick={() => setPendingImport(undefined)}>Cancel</button>
+          <button type="button" className="button button-primary" disabled={Boolean(mutation)} onClick={async () => {
+            await workspace.importFile(pendingImport.file, pendingImport.method);
+            setPendingImport(undefined);
+          }}>{mutation === 'import' ? 'Saving…' : 'Confirm import'}</button>
+        </section>
+      )}
 
       {workspace.preferenceError && issueKey && (
         <div className="feedback feedback-error" role="alert">
@@ -204,7 +180,12 @@ export default function App() {
           <span>{activeNotice.message}</span>
           {activeNotice.reload && (
             <button className="button button-quiet" type="button" disabled={Boolean(mutation)}
-              onClick={() => { resetNodeSelection(); void workspace.reload(); }}>Reload saved investigations</button>
+              onClick={() => {
+                if (!confirmDiscard()) return;
+                dirtyReports.current.clear();
+                setConfirmRemoval(undefined);
+                void workspace.reload();
+              }}>Reload saved investigations</button>
           )}
           <button className="button icon-button button-quiet feedback-dismiss" type="button" aria-label="Dismiss flow message"
             onClick={workspace.dismissNotice}><X size={15} aria-hidden="true" /></button>
@@ -246,59 +227,68 @@ export default function App() {
             </section>
           ) : (
             <div className="workspace">
-              <FlowSelector flows={flows} selected={detail?.id} onSelect={selectFlow}>
-                {detail?.id && (confirmRemoval === detail.id ? (
-                  <div className="remove-confirmation">
-                    <p>Remove this investigation from the issue?</p>
-                    {removalError && <p className="error-text">Reload saved investigations before retrying.</p>}
-                    <div>
-                      <button type="button" className="button" disabled={Boolean(mutation)}
-                        onClick={() => setConfirmRemoval(undefined)}>Cancel</button>
-                      <button type="button" className="button button-danger" disabled={Boolean(mutation) || removalError}
-                        onClick={async () => {
-                          if (await workspace.removeFlow(detail.id)) resetNodeSelection();
-                          else setRemovalError(true);
-                        }}>{mutation === 'remove' ? 'Removing…' : 'Remove'}</button>
-                    </div>
-                  </div>
-                ) : (
-                  <button type="button" className="button button-quiet remove-flow" disabled={Boolean(mutation)}
-                    onClick={() => { setRemovalError(false); setConfirmRemoval(detail.id); }}>
-                    <Trash2 size={14} aria-hidden="true" /> Remove investigation
-                  </button>
-                ))}
-              </FlowSelector>
-
-              {report ? (
-                <section className="flow-main" aria-labelledby="flow-title">
-                  <div className="flow-heading">
-                    <div className="flow-title">
-                      <h2 id="flow-title">{report.investigation.name}</h2>
-                    </div>
-                    {(provenance?.repository || provenance?.revision) && (
-                      <div className="flow-provenance" title={provenance.summary}>
-                        {provenance.repository && <code>{provenance.repository}</code>}
-                        {provenance.repository && provenance.revision && <span aria-hidden="true">/</span>}
-                        {provenance.revision && <code>{provenance.revision}</code>}
+              <aside className="flow-selector" aria-label="Saved investigations">
+                <div className="flow-sidebar-heading"><h2>Saved investigations</h2><span>{flows.length}</span></div>
+                <button type="button" className="button sidebar-toggle" aria-controls="saved-investigation-list"
+                  aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(open => !open)}>
+                  Saved investigations ({flows.length})
+                </button>
+                <div id="saved-investigation-list" className={'sidebar-body' + (sidebarOpen ? ' sidebar-open' : '')}>
+                  <ul className="flow-list">
+                    {flows.map(flow => (
+                      <InvestigationRow key={flow.id} flow={flow} checked={selected.includes(flow.id)}
+                        disabled={Boolean(mutation)} onToggle={() => {
+                          if (!selected.includes(flow.id) || confirmDiscard(flow.id)) {
+                            dirtyReports.current.delete(flow.id);
+                            workspace.toggleFlow(flow.id);
+                          }
+                        }}
+                        onRemove={() => { setRemovalError(false); setConfirmRemoval(flow.id); }} />
+                    ))}
+                  </ul>
+                  {confirmRemoval && (
+                    <div className="remove-confirmation">
+                      <p>Remove {flows.find(flow => flow.id === confirmRemoval)?.name} from this issue?</p>
+                      {removalError && <p className="error-text">Reload saved investigations before retrying.</p>}
+                      <div>
+                        <button type="button" className="button" disabled={Boolean(mutation)}
+                          onClick={() => setConfirmRemoval(undefined)}>Cancel</button>
+                        <button type="button" className="button button-danger" disabled={Boolean(mutation) || removalError}
+                          onClick={async () => {
+                            if (!confirmDiscard(confirmRemoval)) return;
+                            if (await workspace.removeFlow(confirmRemoval)) {
+                              dirtyReports.current.delete(confirmRemoval);
+                              setConfirmRemoval(undefined);
+                            } else setRemovalError(true);
+                          }}>{mutation === 'remove' ? 'Removing…' : 'Remove'}</button>
                       </div>
-                    )}
-                  </div>
-                  <FlowDiagram key={detail.id} report={report} selectedId={selectedId} onSelect={selectNode} />
-                  <InvestigationSummarySection report={report} />
-                </section>
-              ) : (
-                <section className="flow-main" aria-label="Investigation diagram">
-                  {detail?.error ? <ErrorState message={detail.error} onRetry={() => void workspace.openFlow(detail.id)} />
-                    : <LoadingState message="Loading investigation…" />}
-                </section>
-              )}
-
-              <aside ref={inspector} className={`inspector ${drawerOpen && selectedNode ? 'drawer-open' : ''}`}
-                aria-labelledby="inspector-heading" onKeyDown={event => {
-                  if (event.key === 'Escape' && selectedNode) closeDetails();
-                }}>
-                <NodeDetails node={selectedNode} report={report} onClose={closeDetails} onSelect={selectNode} />
+                    </div>
+                  )}
+                </div>
               </aside>
+              <section className="explorer-workspace" aria-label="Investigation Explorer">
+                {selected.length ? <div className="explorer-heading">
+                  <h2>Investigation Explorer</h2>
+                  <div className="expansion-actions">
+                    <button type="button" className="button button-quiet" onClick={() => setExpansion({ open: true })}>Expand All</button>
+                    <button type="button" className="button button-quiet" onClick={() => setExpansion({ open: false })}>Collapse All</button>
+                  </div>
+                </div> : <p className="panel-state">Select a saved investigation to open it.</p>}
+                {flows.filter(flow => selected.includes(flow.id)).map(flow => {
+                  const detail = details[flow.id];
+                  if (detail?.saved) return (
+                    <InvestigationExplorer key={flow.id} saved={detail.saved} disabled={Boolean(mutation)} expansion={expansion}
+                      onSave={workspace.saveCard} onRefresh={() => workspace.loadFlow(flow.id, true)}
+                      onDirty={dirty => {
+                        if (dirty) dirtyReports.current.add(flow.id);
+                        else dirtyReports.current.delete(flow.id);
+                      }} />
+                  );
+                  return detail?.error
+                    ? <ErrorState key={flow.id} message={flow.name + ' · ' + detail.error} onRetry={() => void workspace.loadFlow(flow.id)} />
+                    : <LoadingState key={flow.id} message={'Loading ' + flow.name + '…'} />;
+                })}
+              </section>
             </div>
           )}
     </main>
