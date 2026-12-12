@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { unzipSync } from 'fflate';
+import { defaultResearchMethod, isResearchMethod, researchMethods } from '../shared/research_methods';
 import { MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, MAX_PACKAGE_BYTES } from '../shared/inspection_limits';
 import { getInspectionAttachment, getInspectionIssue, type JiraInspectionApi } from '../src/jira_inspection';
 import { renderJiraText } from '../src/jira_rich_text';
+import { quickUnderstandingInstructions } from '../static/app/src/inspection/context/quick_understanding';
+import { sharedInstructions } from '../static/app/src/inspection/context/shared';
 import { buildCopyContext, buildGeneralContext, buildInspectionMaterials } from '../static/app/src/inspection/context_builder';
 import { collectAttachments, copyPrompt } from '../static/app/src/inspection/inspection_actions';
 import { buildInspectionPackage, type InspectionAttachment } from '../static/app/src/inspection/package_builder';
@@ -36,6 +40,57 @@ async function extract(archive: Blob) {
   return unzipSync(new Uint8Array(await archive.arrayBuffer()));
 }
 
+test('the persisted Quick understanding ID resolves the default prompt after the shared rules', () => {
+  assert.equal(defaultResearchMethod, 'quick-understanding');
+  assert.equal(researchMethods[defaultResearchMethod].displayName, 'Quick understanding research');
+  assert.ok(isResearchMethod('quick-understanding'));
+  assert.ok(!isResearchMethod('toString'));
+  assert.ok(!isResearchMethod('Quick understanding research'));
+
+  const expected = [sharedInstructions, quickUnderstandingInstructions].join('\n\n');
+  assert.equal(buildGeneralContext(), expected);
+  assert.equal(buildGeneralContext(undefined, defaultResearchMethod), expected);
+  assert.equal(buildGeneralContext(' \r\n '), expected);
+});
+
+test('a registry entry supplies its own prompt to both delivery paths', async (t) => {
+  const id: string = 'test-research-method';
+  const instructions = '# Test Research Method\n\nUse the test methodology.';
+  Object.defineProperty(researchMethods, id, {
+    value: { displayName: 'Test research method', instructions },
+    configurable: true,
+  });
+  t.after(() => { Reflect.deleteProperty(researchMethods, id); });
+
+  assert.ok(isResearchMethod(id));
+  const materials = buildInspectionMaterials(issue, await schema, undefined, id);
+  const expected = [sharedInstructions, instructions].join('\n\n');
+  const entries = await extract(buildInspectionPackage(materials).archive);
+  assert.equal(decoder.decode(entries['instruction.md']), expected);
+  assert.equal(
+    buildCopyContext(materials).split('\n\n## General Inspection Instruction\n\n')[1].split('\n\n## Jira Issue Context')[0],
+    expected.replace(/^# /gm, '### '),
+  );
+});
+
+test('obsolete fragmented instruction modules are removed', async () => {
+  const files = await readdir('static/app/src/inspection/context');
+  const obsolete = [
+    'evidence_rules.ts', 'investigation_map.ts', 'issue_analysis.ts', 'output_rules.ts',
+    'problem_detection.ts', 'recommendations.ts', 'repository_investigation.ts',
+    'role.ts', 'ui_guidance.ts',
+  ];
+  assert.deepEqual(files.filter(file => obsolete.includes(file)), []);
+});
+
+test('the authoritative schema matches the Investigation Explorer baseline byte for byte', async () => {
+  const bytes = await readFile('shared/flowlens.schema.json');
+  assert.equal(
+    createHash('sha256').update(bytes).digest('hex'),
+    '17433778d477832f38310be808237f2d9e6358aad62eb4e2920e3e4b819f3fcd',
+  );
+});
+
 test('Copy and independently extracted ZIP contain identical instruction and complete schema', async () => {
   const api: JiraInspectionApi = {
     ...standardApi,
@@ -62,7 +117,7 @@ test('Copy and independently extracted ZIP contain identical instruction and com
   const [, instructionAndIssue, copiedSchema] = copy.split(/\n\n## (?:General Inspection Instruction|Required Output JSON Schema)\n\n/);
   const [instruction, issueMarkdown] = instructionAndIssue.split('\n\n## Jira Issue Context\n\n');
   assert.equal(decoder.decode(entries['instruction.md']), buildGeneralContext());
-  assert.equal(instruction, buildGeneralContext().replace(/^# /gm, '### '));
+  assert.equal(instruction, buildGeneralContext().replace(/^#{1,2} /gm, heading => '##' + heading));
   const packagedIssue = decoder.decode(entries['issue.md']);
   assert.equal(packagedIssue, materials.issue);
   assert.equal(issueMarkdown, packagedIssue.replace(/^# Jira Issue Context\n\n/, '').replace(/^## /gm, '### '));

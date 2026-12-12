@@ -1,2 +1,0 @@
-export const investigationMapContext = `# Structure the Investigation Map
-Represent each investigated outcome as a primary node. Use influencing nodes for implementation components and knowledge nodes for relevant specifications, mechanisms, or constraints. Connect each influencing and knowledge node directly to the primary targets it helps explain. Reuse one node ID when multiple targets share that node. Include meaningful implementation relationships and optional related-knowledge links where useful. Related knowledge describes technical relevance.`;

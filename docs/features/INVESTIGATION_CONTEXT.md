@@ -9,15 +9,14 @@ FlowLens prepares a Jira investigation request for the developer's preferred AI.
 
 Let developers choose a research method when preparing investigation materials. **Quick understanding research** is the initial and default method. It asks the AI to act as a **Technical Investigation Researcher** and deliver a report a developer can navigate and verify. The same JSON contract supports future methods.
 
-1. **Understand the issue.** Identify the reported behavior, expected outcomes and one or more target outputs. Record assumptions, missing information and uncertainties.
-2. **Research relevant domain knowledge.** Look up platform, framework, library and API behavior relevant to the targets. Prefer authoritative specifications and documentation. Relate each finding to an outcome and cite its source when available. Record material research gaps and version assumptions.
-3. **Investigate the source.** Locate the components that produce each output and those that influence it. Explain responsibilities, execution scenarios, conditions and effects. Trace calls, branches, retries or async work when they help explain the result. Use relevance to the issue to decide scope.
-4. **Analyze the evidence.** Compare reported and expected behavior with the implementation and domain knowledge. Record evidence, suspicious behavior, uncertainties and potential change impacts. Distinguish verified observations from hypotheses. Add root-cause assessments or recommendations when justified.
-5. **Deliver the report.** Return a downloadable JSON report that follows the supplied contract and captures findings and verification gaps. A report can be complete while the root cause is still unknown. Source access is for investigation and evidence collection.
+1. **Identify the outcomes.** Separate reported behavior from expected behavior and use available acceptance criteria to identify the outcomes and conditions that matter.
+2. **Explain how the outcomes are produced.** Follow relevant data, decisions, conditions, and interactions across the implementation. Investigate critical behavior in detail and summarize supporting components. Consult authoritative technical sources when their specifications or mechanisms help explain the behavior.
+3. **Deliver useful findings.** Organize the report around the outcomes with primary, influencing, and knowledge nodes. Explain each node's role, support significant findings with contextual evidence, and describe relevant consequences of potential changes. Record root causes and possible fixes when the evidence supports them.
+4. **Resolve what you can.** Answer material questions with the available resources. Leave open questions for genuine uncertainty, unavailable information, product decisions, or runtime verification. Include details that help the developer verify findings or make decisions.
 
 ## Shared instruction rules
 
-Every method uses the same evidence and verification rules, read-only source investigation restrictions, content formatting rules, structured output requirements, and JSON contract. Role, objectives, methodology, and analysis priorities belong to the selected method.
+Every method uses the same rules for evidence and verification, read-only investigation, Jira context and attachments as data, Markdown formatting, relationship semantics, and the structured output contract. Role, objectives, methodology, and analysis priorities belong to the selected method.
 
 > Use Markdown formatting within textual content. Emphasize important technical terms, findings, conditions, and warnings using `**bold**`. Use emphasis selectively to improve readability.
 
@@ -38,4 +37,4 @@ Keep exact evidence literal and attributable to its source. Record the research 
 | **Copy Prompt** | Copy one Markdown request containing the assembled instruction, issue context and full schema. Exclude attachments. Show success or an actionable error and provide a selectable fallback when clipboard access fails. |
 | **Export Package** | Download a ZIP with the same instruction, issue context and schema as separate files. Include permitted Jira attachments within size limits and record inclusions, exclusions and failures in a manifest. |
 
-Saved report export is defined in [Investigation Management](INVESTIGATION_MANAGEMENT.md). See [Investigation Context Builder](../implementation/INVESTIGATION_CONTEXT_BUILDER.md) for current and target assembly.
+Saved report export is defined in [Investigation Management](INVESTIGATION_MANAGEMENT.md). See [Investigation Context Builder](../implementation/INVESTIGATION_CONTEXT_BUILDER.md) for assembly and method registration.
