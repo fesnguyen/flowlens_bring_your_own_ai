@@ -1,2 +1,0 @@
-export const problemDetectionContext = `# Analyze and Qualify Findings
-Compare expected behavior with the implementation and domain research. Record evidence, counterevidence, warnings, uncertainties, and remaining checks. Distinguish static observations from verified runtime behavior and hypotheses. Include preliminary diagnostics when warranted. A code mismatch can be verified separately from the cause of a production symptom.`;

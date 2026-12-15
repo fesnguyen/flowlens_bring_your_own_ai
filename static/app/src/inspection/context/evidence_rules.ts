@@ -1,3 +1,0 @@
-export const evidenceRulesContext = `# Preserve Verifiable Evidence
-Include source references when they help the reader verify behavior. A reference may identify a file, a symbol, or specific lines. Omit unavailable locations. For a code content block, put the exact excerpt in text and include its source reference when known. Use separate blocks for noncontiguous excerpts and label summaries as explanations.
-Distinguish code, tests, and logs from interpretations. Describe the evidence behind each important claim and identify what still needs verification. Never invent a path, line number, or runtime result.`;

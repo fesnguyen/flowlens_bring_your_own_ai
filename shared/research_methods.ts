@@ -1,8 +1,13 @@
+import { quickUnderstandingInstructions } from '../static/app/src/inspection/context/quick_understanding';
+
 export const defaultResearchMethod = 'quick-understanding';
 
 export const researchMethods = {
-  [defaultResearchMethod]: 'Quick understanding research',
-} as const;
+  [defaultResearchMethod]: {
+    displayName: 'Quick understanding research',
+    instructions: quickUnderstandingInstructions,
+  },
+} as const satisfies Record<string, { displayName: string; instructions: string }>;
 
 export type ResearchMethodId = keyof typeof researchMethods;
 

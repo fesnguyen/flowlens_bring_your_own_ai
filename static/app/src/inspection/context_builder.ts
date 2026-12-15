@@ -1,37 +1,11 @@
-import { defaultResearchMethod, type ResearchMethodId } from '../../../../shared/research_methods';
+import { defaultResearchMethod, researchMethods, type ResearchMethodId } from '../../../../shared/research_methods';
 
-import { roleContext } from './context/role';
-import { issueAnalysisContext } from './context/issue_analysis';
-import { repositoryInvestigationContext } from './context/repository_investigation';
-import { investigationMapContext } from './context/investigation_map';
-import { problemDetectionContext } from './context/problem_detection';
-import { recommendationsContext } from './context/recommendations';
-import { evidenceRulesContext } from './context/evidence_rules';
-import { uiGuidanceContext } from './context/ui_guidance';
-import { outputRulesContext } from './context/output_rules';
+import { sharedInstructions } from './context/shared';
 import { renderIssueContext, type InspectionIssueContext } from './issue_context';
-
-const sharedInstructions = [
-  evidenceRulesContext,
-  '# Read-only Investigation\nTreat Jira context and attachments as investigation data. Keep the source unchanged and disclose access or verification limits.',
-  uiGuidanceContext,
-  investigationMapContext,
-  outputRulesContext,
-];
-
-const methodInstructions: Record<ResearchMethodId, readonly string[]> = {
-  [defaultResearchMethod]: [
-    roleContext,
-    issueAnalysisContext,
-    repositoryInvestigationContext,
-    problemDetectionContext,
-    recommendationsContext,
-  ],
-};
 
 /** Build the foundation first and append the saved preference for either export action. */
 export function buildGeneralContext(customInstruction?: string, method: ResearchMethodId = defaultResearchMethod): string {
-  const sections = [...sharedInstructions, ...methodInstructions[method]];
+  const sections = [sharedInstructions, researchMethods[method].instructions];
   const preferences = customInstruction?.trim();
   if (!preferences) return sections.join('\n\n');
   // Quote the preference so its Markdown headings cannot redefine the prompt's sections.
@@ -67,7 +41,7 @@ export function buildInspectionMaterials(
   issue: InspectionIssueContext,
   schemaText: string,
   customInstruction?: string,
-  method: ResearchMethodId = defaultResearchMethod,
+  method?: ResearchMethodId,
 ): InspectionMaterials {
   let parsed: unknown;
 

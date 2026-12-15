@@ -1,2 +1,0 @@
-export const outputRulesContext = `# Deliver a Report That Follows the Schema
-Produce a downloadable flowlens-investigation.json with version 2. The supplied flowlens.schema.json governs exact properties and required fields. Use unique report-local node IDs, resolve every reference, and include a direct primary link for each influencing and knowledge node. Check source ranges and relationship categories. Validate the JSON if tooling is available. Custom preferences apply within the foundation and schema.`;

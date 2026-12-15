@@ -23,7 +23,7 @@ function MethodPicker({ method, onChange, disabled }: {
     <label className="method-picker">
       Research method
       <select value={method} disabled={disabled} onChange={event => onChange(event.currentTarget.value as ResearchMethodId)}>
-        {Object.entries(researchMethods).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        {Object.entries(researchMethods).map(([id, { displayName }]) => <option key={id} value={id}>{displayName}</option>)}
       </select>
     </label>
   );
@@ -38,7 +38,7 @@ function InvestigationRow({ flow, checked, disabled, onToggle, onRemove }: {
   onToggle: () => void;
   onRemove: () => void;
 }) {
-  const name = flow.method && researchMethods[flow.method] || 'Unknown method';
+  const name = (flow.method && researchMethods[flow.method]?.displayName) || 'Unknown method';
   const date = flow.importedAt && Number.isFinite(Date.parse(flow.importedAt))
     ? importDate.format(new Date(flow.importedAt))
     : 'Unknown import date';

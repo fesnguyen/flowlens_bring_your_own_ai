@@ -1,2 +1,0 @@
-export const repositoryInvestigationContext = `# Research the Domain and Inspect the Implementation
-Research relevant platform, library, framework, and API behavior. Prefer authoritative sources. Record applicability, version caveats, and research gaps. Locate the source responsible for each target and identify components that influence it. Explain responsibilities, execution scenarios and effects. Trace calls, branches, retries or asynchronous work when that helps explain an output. Record the repository and revision when known.`;

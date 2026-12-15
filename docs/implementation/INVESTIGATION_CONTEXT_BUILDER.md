@@ -6,7 +6,7 @@
 
 ## Shared assembly
 
-`useInspectionActions.ts` captures the selected method and custom instruction when the action starts and retrieves the authorized Jira fields. `context_builder.ts` resolves method-specific sections using the ID from `shared/research_methods.ts`. The default ID is `quick-understanding`. Assemble inputs in this order.
+`useInspectionActions.ts` captures the selected method and custom instruction when the action starts and retrieves the authorized Jira fields. `context_builder.ts` looks up the selected method and its complete prompt in `shared/research_methods.ts`. The default ID is `quick-understanding`. Assemble inputs in this order.
 
 1. Shared instructions.
 2. Selected research method instructions.
@@ -20,7 +20,7 @@ The builder quotes the private preference loaded from Forge. Copy nests instruct
 
 | Asset | Source | Rule |
 |---|---|---|
-| Shared and method instructions | Reuse the versioned TypeScript sections in `static/app/src/inspection/context/` | Resolve an application method identifier and assemble common sections, method sections, then optional custom instructions. |
+| Shared and method instructions | `context/shared.ts` and the prompt registered in `shared/research_methods.ts` | Assemble shared rules, the selected method prompt, then optional custom instructions. |
 | Jira issue content | Forge resolver fetches permitted Jira issue fields | Normalize to a separate Markdown document |
 | JSON Schema | [flowlens.schema.json](../../shared/flowlens.schema.json) | Both outputs deliver the same authoritative version 2 contract used by the importer. |
 | Attachments | Authorized Jira attachment metadata and bytes | Package only; never clipboard |
@@ -125,19 +125,20 @@ The limits are 3 MiB per attachment, 50 attachment download attempts, and 25 MiB
 
 ## Instruction ownership
 
-| Category | Existing sections to reuse and adjust |
-|---|---|
-| Shared | Use `evidence_rules.ts` for evidence and verification. Carry the read-only and untrusted-Jira-data rules from `role.ts` into shared instructions. Use `ui_guidance.ts` for formatting and add the shared Markdown guidance from the feature specification. Keep exact evidence literal. Use `investigation_map.ts` and `output_rules.ts` for structured content, relationship semantics and contract checks. |
-| Quick understanding research | Retain the researcher role and objectives from `role.ts`, target identification from `issue_analysis.ts`, and research methodology from `repository_investigation.ts`. Use `problem_detection.ts` and `recommendations.ts` for analysis priorities, preliminary diagnostics and relative impacts. |
+- `context/shared.ts` defines evidence integrity, read-only investigation, Jira and attachment handling as data, Markdown formatting, and the report contract and relationship rules.
+- `context/quick_understanding.ts` owns the complete default method prompt, including the researcher role, adaptive depth, outcome-focused methodology, and completion criteria.
+- `shared/research_methods.ts` registers each stable ID with its display name and prompt. Method selection, display names, ID validation, and prompt resolution use this registry.
 
-Future methods supply their own method instructions and reuse shared rules and the same schema. Method IDs belong to the app. See [Import Pipeline](IMPORT_PIPELINE.md) for attribution and storage. The ZIP manifest describes the delivered instruction version and schema. Method attribution on import is selected in the app.
+To add a method, export its complete prompt from a new TypeScript file in `context/` and register it under a new stable ID with its display name. Keep the prompt asset independent of browser and Forge APIs so the shared registry can be loaded in both environments. The builder and delivery actions resolve the method by ID. Import attribution uses that same ID. See [Import Pipeline](IMPORT_PIPELINE.md).
+
+The package manifest records instruction version 3 for this rewrite. The report contract remains version 2. The app records method attribution when importing an investigation.
 
 `useInspectionActions` loads the authoritative schema once for both delivery paths. `buildCopyContext` embeds it and `buildInspectionPackage` writes it verbatim. The package manifest reads the schema ID from that asset. Keep clipboard fallback, attachment collection, ZIP structure, and Jira permissions intact.
 
 ## Acceptance criteria
 
 - The method defaults to **Quick understanding research**. Both delivery actions use the selected method and the same shared rules, custom instructions, Jira context and schema. Markdown emphasis guidance appears in both.
-- The assembled request identifies outputs, requires relevant domain research, and asks for evidence without requiring a root cause, a proposed solution, or a universal execution sequence.
+- The assembled request identifies outputs, asks for domain research when it explains the behavior, and asks for evidence without requiring a root cause, a proposed solution, or a universal execution sequence.
 - A report produced from the delivered schema is accepted by the deployed importer. The package manifest identifies the delivered instruction and schema.
 - No issue context / unauthorized: show error; never copy a fabricated sample issue.
 - Partial Jira fields: include available data and mark missing values.
@@ -150,7 +151,8 @@ Future methods supply their own method instructions and reuse shared rules and t
 
 ## Source layout
 
-- `static/app/src/inspection/context/*.ts` — reusable, issue-independent investigation sections.
+- `static/app/src/inspection/context/` — shared rules and one complete prompt file per research method.
+- `shared/research_methods.ts` — method registration, default ID, and ID validation.
 - `static/app/src/inspection/context_builder.ts` — instruction ordering, materials and clipboard assembly.
 - `static/app/src/inspection/issue_context.ts` — normalized Jira fields and safe rendering.
 - `static/app/src/inspection/package_builder.ts` — browser ZIP assembler with attachment manifest and size bounds.
@@ -158,4 +160,4 @@ Future methods supply their own method instructions and reuse shared rules and t
 - `static/app/src/useInspectionActions.ts` — shared button flow, feedback, and browser delivery.
 - `shared/flowlens.schema.json` — authoritative version 2 contract.
 
-The ZIP `instruction.md` is generated from the assembled sections; it is **not** a separate maintained source file. Import validation is tracked in [JSON Schema and Validation](JSON_SCHEMA_VALIDATION.md).
+The ZIP `instruction.md` is generated from the same assembled materials as Copy Prompt. Import validation is tracked in [JSON Schema and Validation](JSON_SCHEMA_VALIDATION.md).

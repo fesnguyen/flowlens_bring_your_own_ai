@@ -7,7 +7,6 @@ import { mockInspection } from '../static/app/src/mockInspection';
 import { buildCopyContext, buildGeneralContext, buildInspectionMaterials } from '../static/app/src/inspection/context_builder';
 import { explorerSections, impactTargets } from '../static/app/src/inspection/flow_collection';
 import { applyCardChanges } from '../shared/card_edit';
-import { defaultResearchMethod, researchMethods } from '../shared/research_methods';
 import { formatMarkdown, renderMarkdown } from '../static/app/src/inspection/markdown';
 import { parseInspection } from '../shared/import_inspection';
 import { buildInspectionPackage } from '../static/app/src/inspection/package_builder';
@@ -63,24 +62,25 @@ test('validates report identity, required fields and relationship semantics', ()
 });
 
 test('a saved custom instruction extends the foundation identically for Copy and Package with the v2 schema', async () => {
-  const custom = '# Playback focus\nInclude the default-device switch.';
+  const custom = '  # Playback focus\r\nInclude the default-device switch.  ';
   const materials = buildInspectionMaterials({ issueId: '42', key: 'FL-42', title: 'Audio playback' }, JSON.stringify(schema), custom);
   const zip = buildInspectionPackage(materials).archive;
   const packageFiles = unzipSync(new Uint8Array(await zip.arrayBuffer()));
   const decoder = new TextDecoder();
   const clipboard = buildCopyContext(materials);
   assert.ok(materials.instruction.startsWith(buildGeneralContext()));
-  assert.equal(researchMethods[defaultResearchMethod], 'Quick understanding research');
-  assert.equal(buildGeneralContext(), buildGeneralContext(undefined, defaultResearchMethod));
-  assert.ok(materials.instruction.indexOf('Preserve Verifiable Evidence') < materials.instruction.indexOf('Technical Investigation Researcher'));
   assert.match(clipboard, /selectively with \*\*bold\*\*/);
-  assert.match(clipboard, /> # Playback focus\n> Include the default-device switch\./);
+  assert.equal(
+    clipboard.split('\n\n## General Inspection Instruction\n\n')[1].split('\n\n## Jira Issue Context')[0],
+    materials.instruction.replace(/^#{1,2} /gm, heading => '##' + heading),
+  );
+  assert.match(materials.instruction, /> # Playback focus\n> Include the default-device switch\.$/);
   assert.match(clipboard, /within the foundational investigation rules and the required JSON Schema/);
   assert.doesNotMatch(buildGeneralContext(''), /Custom Investigation Preferences/);
   assert.match(clipboard, /Produce a downloadable flowlens-investigation\.json with version 2/);
   assert.equal(decoder.decode(packageFiles['instruction.md']), materials.instruction);
   assert.deepEqual(JSON.parse(decoder.decode(packageFiles['flowlens.schema.json'])), schema);
-  assert.equal(JSON.parse(decoder.decode(packageFiles['manifest.json'])).instructionVersion, 2);
+  assert.equal(JSON.parse(decoder.decode(packageFiles['manifest.json'])).instructionVersion, 3);
 });
 
 test('the Explorer groups shared nodes by reference under each target', () => {
