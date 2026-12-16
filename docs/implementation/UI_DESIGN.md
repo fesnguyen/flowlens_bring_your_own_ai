@@ -2,7 +2,7 @@
 
 **Authority:** Level 5 — Implementation Specification  
 
-**Parents:** [Investigation Explorer](../features/INVESTIGATION_VISUALIZATION.md), [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md)
+**Parents:** [Investigation Context](../features/INVESTIGATION_CONTEXT.md), [Investigation Explorer](../features/INVESTIGATION_VISUALIZATION.md), [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md)
 
 **Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
@@ -10,16 +10,27 @@
 
 | Component | Responsibility |
 |---|---|
-| `App.tsx` | Jira actions, research method selection, import confirmation, saved investigations and workspace-wide expansion controls. |
+| `App.tsx` | Jira actions, prompting strategy selection, import confirmation, saved investigations and workspace-wide expansion controls. |
+| Strategy management | Preset browsing, private strategy CRUD, the draft editor, and strategy-builder input selection. Replace the single-instruction settings surface. |
 | `useWorkspace.ts` | Forge Bridge and preview APIs, ordered directory, selected saved IDs, per-report loading and errors, and confirmed mutations. |
 | `InvestigationExplorer.tsx` | Per-report hierarchy, expansion, shared card occurrences, and focus navigation. |
 | `CardContent.tsx` | Inline evidence and source rendering, category-specific fields, related references and relative impacts. |
 | `CardEditor.tsx` and `Markdown.tsx` | Textarea draft and formatting controls, literal code fields, and safe Markdown rendering. |
 | `inspection/flow_collection.ts` | Relationship-derived sections and impacted IDs independent of adjacency. |
 
+## Prompt and strategy controls
+
+Place the strategy selector beside **Copy Investigation Prompt** in the header and group preset and custom options. Keep both copy actions and **Export Package** reachable in wide and narrow layouts. Provide **Manage Strategies** to open the library and editor. Show the preset name and instructions in a read-only view with an action to copy them into a new custom draft. The custom editor has **Name**, **Instructions**, **Save**, **Cancel**, and a confirmed removal for a saved custom strategy.
+
+Use confirmed library state for investigation actions. Keep unsaved edits local and ask before discarding dirty drafts. Preserve the last confirmed library and the draft when save fails. A stale library revision triggers refresh with the draft available for review. A library load failure shows a retry and leaves presets usable. After successful creation, select the new strategy. After deleting the active custom strategy or reloading a list that no longer contains it, select the default preset.
+
+**Copy Strategy Builder Prompt** opens a dialog with an optional goal, an optional starting strategy, and a single optional reference report from the current issue directory. Open it from the header with a blank starting strategy or from the editor with the current draft prefilled. The developer can clear either reference. The report starts empty and is independent of Explorer selection. Identify reports by saved ID and show the report name and import time in the chooser. Preserve the editor draft when returning from the builder. Show copy status and make the assembled fallback text selectable. The editor accepts pasted name and instructions for manual review and saving.
+
+In the import confirmation, show a preset, **Custom strategy**, or **Unknown** as the attribution choices. Apply the label rules in [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md). Private strategy names appear in their owner's selector and editor.
+
 ## Selection and grouping
 
-Load the directory once per issue workspace and fetch each selected record on demand. Key state by saved ID and guard responses so a deselected or removed report cannot reappear because of a late fetch. A failed fetch affects only its section. After an import succeeds, add the returned report to the current selection. On confirmed removal, remove that ID from the selection and loaded state. Select the first report on initial load when available. Use a collapsible sidebar on narrow panels. Provide the full accessible method label if the sidebar truncates it.
+Load the directory once per issue workspace and fetch each selected record on demand. Key state by saved ID and guard responses so a deselected or removed report cannot reappear because of a late fetch. A failed fetch affects only its section. After an import succeeds, add the returned report to the current selection. On confirmed removal, remove that ID from the selection and loaded state. Select the first report on initial load when available. Use a collapsible sidebar on narrow panels. Provide the full accessible strategy attribution label if the sidebar truncates it.
 
 For each selected report, resolve nodes by report-local ID. Render primary sections in report order. The `influence` and `knowledge` relationships link group members to each primary target. Count distinct members within each group. A repeated card occurrence resolves to the same node by saved investigation ID and node ID. Give each occurrence a unique UI anchor within its primary section.
 
@@ -36,6 +47,10 @@ Each investigation can have a single open card editor. The draft supports the ti
 Ask before discarding dirty drafts through Cancel, another edit in the same report, deselection, removal, or a workspace reload. Expanding and collapsing preserves mounted drafts. Validation failures preserve the draft. After a stale or uncertain save, reload the record and compare the saved node with the draft's starting node. If it matches, the edit can be retried with the latest revision. If it has changed, retain the draft for copying and require reopening from the latest card before saving.
 
 ## Acceptance criteria
+
+- The strategy selector, editor, and both copy actions are keyboard-accessible in narrow and wide Jira panels. An editor draft affects strategy authoring while investigations continue to use the confirmed strategy.
+- Create, edit, and remove a custom strategy and verify the result after reload and on another issue on the same site. A different account has its own library. Failed mutations preserve the confirmed state and draft.
+- Choosing multiple Explorer reports does not prefill the Strategy Builder reference. Selecting one in the builder includes that report only.
 
 - Selecting multiple imports displays separate reports even when their local node IDs or names match. Import, removal, late responses, and individual load failures affect the relevant report only.
 - Reports with several primary targets show correct group counts and shared references. An edit to a shared node appears in every occurrence after confirmation.

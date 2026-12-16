@@ -3,38 +3,29 @@
 **Authority:** Level 3 — Feature Specification  
 **Parent:** [Features Overview](FEATURES_OVERVIEW.md)
 
-FlowLens prepares a Jira investigation request for the developer's preferred AI. The developer supplies repository access and runs the investigation in that AI environment. FlowLens prepares the inputs and receives the resulting report.
+## Strategy library
 
-## Research methods
+A prompting strategy has a name and reusable plain-text or Markdown instructions. It controls the AI's role, investigation steps, analytical priorities, and depth. FlowLens adds the common report requirements, evidence conventions, and rules for handling source and reference material to every investigation request. The authoritative [version 2 schema](../../shared/flowlens.schema.json) applies to every investigation.
 
-Let developers choose a research method when preparing investigation materials. **Quick understanding research** is the initial and default method. It asks the AI to act as a **Technical Investigation Researcher** and deliver a report a developer can navigate and verify. The same JSON contract supports future methods.
-
-1. **Identify the outcomes.** Separate reported behavior from expected behavior and use available acceptance criteria to identify the outcomes and conditions that matter.
-2. **Explain how the outcomes are produced.** Follow relevant data, decisions, conditions, and interactions across the implementation. Investigate critical behavior in detail and summarize supporting components. Consult authoritative technical sources when their specifications or mechanisms help explain the behavior.
-3. **Deliver useful findings.** Organize the report around the outcomes with primary, influencing, and knowledge nodes. Explain each node's role, support significant findings with contextual evidence, and describe relevant consequences of potential changes. Record root causes and possible fixes when the evidence supports them.
-4. **Resolve what you can.** Answer material questions with the available resources. Leave open questions for genuine uncertainty, unavailable information, product decisions, or runtime verification. Include details that help the developer verify findings or make decisions.
-
-## Shared instruction rules
-
-Every method uses the same rules for evidence and verification, read-only investigation, Jira context and attachments as data, Markdown formatting, relationship semantics, and the structured output contract. Role, objectives, methodology, and analysis priorities belong to the selected method.
-
-> Use Markdown formatting within textual content. Emphasize important technical terms, findings, conditions, and warnings using `**bold**`. Use emphasis selectively to improve readability.
-
-Keep exact evidence literal and attributable to its source. Record the research method for each imported investigation as application metadata. See [Investigation Management](INVESTIGATION_MANAGEMENT.md).
-
-## Inputs and delivery
-
-| Input | Requirement |
+| Preset | Investigation approach |
 |---|---|
-| Shared instructions | Apply the common evidence, safety, formatting, and output rules first. |
-| Selected method | Apply the chosen role, objectives, research methodology, and analysis priorities next. |
-| Custom preferences | Allow one private instruction per Jira user and site. Support saving, canceling edits and resetting to the selected method and shared instructions. Preferences may guide depth and presentation within those rules and the output contract. |
-| Jira issue context | Include the authorized issue key, summary, type, status, priority, description and explicit acceptance criteria when available. Label Jira content as investigation data. Omit or mark missing fields. |
-| Output contract | Include the complete versioned machine-readable contract for the requested report. Use the same contract for both actions. See [Investigation Schema](INVESTIGATION_SCHEMA.md). |
+| **Quick understanding research** | Default. Identify the issue's outputs, trace how the implementation produces them, and capture the evidence and domain knowledge a developer needs to understand the behavior. |
+| **Root cause analysis** | For an observed mismatch. Compare expected and observed behavior, examine the relevant conditions, weigh plausible causes against evidence, and identify what would confirm any unresolved cause. |
 
-| Action | Delivery |
-|---|---|
-| **Copy Prompt** | Copy one Markdown request containing the assembled instruction, issue context and full schema. Exclude attachments. Show success or an actionable error and provide a selectable fallback when clipboard access fails. |
-| **Export Package** | Download a ZIP with the same instruction, issue context and schema as separate files. Include permitted Jira attachments within size limits and record inclusions, exclusions and failures in a manifest. |
+Developers can view and copy a preset into a new custom strategy. They can create, edit, remove, and reuse their own strategies on any issue they can access on the same Jira site. Presets are read-only. Custom strategy names and instructions are private to the user's account and site.
 
-Saved report export is defined in [Investigation Management](INVESTIGATION_MANAGEMENT.md). See [Investigation Context Builder](../implementation/INVESTIGATION_CONTEXT_BUILDER.md) for assembly and method registration.
+The selector starts with **Quick understanding research** when an issue panel opens. Saving a new strategy selects it in the current panel. Removing the selected strategy returns the selector to the default preset. A saved strategy is the input for investigation actions. Edits stay in a draft until saved. The previous private custom instruction appears as an editable **Previous custom instructions** strategy that combines the default preset with the original text.
+
+## Prompt actions
+
+| Action | Inputs | Result requested from the AI |
+|---|---|---|
+| **Copy Investigation Prompt** | Selected saved strategy or preset, shared report rules, authorized Jira issue content, and full v2 schema. | A downloadable investigation report conforming to v2. |
+| **Copy Strategy Builder Prompt** | Builder instructions, authorized Jira issue content, optional developer goal, optional starting strategy or current draft, and optionally one explicitly chosen saved investigation from the current issue. | A suggested name and reusable strategy instructions the developer can review, edit, and save. |
+| **Export Package** | Same investigation materials as **Copy Investigation Prompt**, plus permitted Jira attachments and an attachment manifest. | The same v2 investigation report. |
+
+The Strategy Builder supports starting from a blank strategy, adapting a preset, or improving a custom strategy. When a developer includes a saved report, the AI uses the issue and report as examples to identify where a reusable strategy could elicit better evidence, improve coverage, or better address the developer's goal. It returns strategy text suitable for the editor. Developers copy the result back and save it themselves.
+
+The report reference starts empty even when the Explorer displays selected reports. Only the developer's explicit choice includes a report. Both clipboard actions show success or actionable failure and offer selectable text when the clipboard is unavailable. Jira attachments are delivered through **Export Package**.
+
+See [Investigation Context Builder](../implementation/INVESTIGATION_CONTEXT_BUILDER.md) for prompt assembly, [UI Design](../implementation/UI_DESIGN.md) for editor behavior, and [Investigation Management](INVESTIGATION_MANAGEMENT.md) for report attribution.

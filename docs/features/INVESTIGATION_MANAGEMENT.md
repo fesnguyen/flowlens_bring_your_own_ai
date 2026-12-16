@@ -7,15 +7,19 @@ Each imported JSON report becomes an independent saved investigation associated 
 
 ## Saved investigation sidebar
 
-List saved investigations by their stable saved IDs. Each row shows the research method name, import date and time, a selection checkbox, and applicable management actions. For example, two imports can appear as **Quick understanding research — Dec 10, 09:30** and **Quick understanding research — Dec 10, 14:20**. Long method names may be shortened visually with the full name still accessible. Preserve the report name in the investigation header.
+List saved investigations by their stable saved IDs. Each row shows the strategy attribution label, import date and time, a selection checkbox, and applicable management actions. For example, two imports can appear as **Quick understanding research — Dec 10, 09:30** and **Quick understanding research — Dec 10, 14:20**. Long attribution labels may be shortened visually with the full label still accessible. Preserve the report name in the investigation header.
 
 Multiple rows can be selected or deselected independently. The center shows the selected reports as separate [Investigation Explorer](INVESTIGATION_VISUALIZATION.md) sections. A newly confirmed import opens for reading while other selected investigations stay available.
+
+## Strategy attribution
+
+The import confirmation lets the developer record the preset used, **Custom strategy**, or **Unknown**. The active strategy suggests an initial choice. The developer may correct it for reports produced earlier or outside the current session. Preset attribution uses the preset name. **Custom strategy** is a generic label that keeps private names and instructions out of the shared issue record. Saved reports remain available after a strategy changes or is removed. Existing preset attribution and timestamps remain readable.
 
 ## Report lifecycle
 
 | Operation | Requirement |
 |---|---|
-| **Import** | Add one independent record per developer-selected JSON report. Keep existing records and issue-local report naming, including the first free suffix starting at `(0)` when names repeat. Assign a saved ID, import date and time, and research method as application-managed data. |
+| **Import** | Add one independent record per developer-selected JSON report. Keep existing records and issue-local report naming, including the first free suffix starting at `(0)` when names repeat. Assign a saved ID, import date and time, and strategy attribution as application-managed data. |
 | **Validate** | Check the supported version, shape, issue association on import, references, and size limits. Give actionable errors and leave saved data intact on rejection. |
 | **Persist and retrieve** | Store reports in Forge under the stable Jira issue identity. Load the directory on open and fetch selected reports on demand. Check Jira visibility for every operation and preserve site and issue isolation. Existing records remain accessible when new metadata is absent. |
 | **Remove** | Confirm removal of one investigation. Apply the change after storage confirmation. Keep other reports and their selections. |

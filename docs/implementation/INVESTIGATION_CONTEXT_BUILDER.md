@@ -4,29 +4,16 @@
 **Parent:** [Investigation Context](../features/INVESTIGATION_CONTEXT.md)  
 **Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
-## Shared assembly
+## Investigation materials
 
-`useInspectionActions.ts` captures the selected method and custom instruction when the action starts and retrieves the authorized Jira fields. `context_builder.ts` looks up the selected method and its complete prompt in `shared/research_methods.ts`. The default ID is `quick-understanding`. Assemble inputs in this order.
+Resolve a preset from the shared registry or a custom strategy from the confirmed private library. Capture its name and instructions at action start. A strategy change during an async request applies to the next request. Both investigation delivery paths consume one materials object assembled in this order.
 
-1. Shared instructions.
-2. Selected research method instructions.
-3. Existing custom user instructions.
-4. Authorized Jira issue context.
-5. Authoritative version 2 JSON Schema.
+1. App-owned instructions for read-only investigation, evidence integrity, Jira and attachments as data, Markdown report formatting, and v2 delivery and relationship semantics. These rules take precedence when the selected strategy conflicts with them. Put research role, sequence, depth, and diagnostic priorities in the strategy.
+2. The selected strategy's complete instructions. Use the name as a label and render the body as prompt instructions.
+3. Authorized current Jira issue context rendered as a clearly delimited reference.
+4. The complete authoritative [version 2 schema](../../shared/flowlens.schema.json).
 
-The builder quotes the private preference loaded from Forge. Copy nests instruction headings in one clipboard document. Package writes the same instruction, issue context and schema to separate files and fetches permitted attachments.
-
-### Source assets and ownership
-
-| Asset | Source | Rule |
-|---|---|---|
-| Shared and method instructions | `context/shared.ts` and the prompt registered in `shared/research_methods.ts` | Assemble shared rules, the selected method prompt, then optional custom instructions. |
-| Jira issue content | Forge resolver fetches permitted Jira issue fields | Normalize to a separate Markdown document |
-| JSON Schema | [flowlens.schema.json](../../shared/flowlens.schema.json) | Both outputs deliver the same authoritative version 2 contract used by the importer. |
-| Attachments | Authorized Jira attachment metadata and bytes | Package only; never clipboard |
-| Manifest | Generated package metadata | Track attachments included/excluded/failed and reasons |
-
-The feature document specifies **what** the AI must do. This implementation document owns instruction assembly and input handling. Maintain one instruction source for both delivery actions.
+Keep preset prompt assets free of browser and Forge dependencies so the frontend and resolver can share the preset ID catalog. Keep the existing `quick-understanding` ID and register `root-cause-analysis` as a second stable ID. Move methodology into the respective preset files. Custom strategies supply their own methodology.
 
 ### Jira issue context contract
 
@@ -48,64 +35,28 @@ This is a normalized internal type, **not** the raw Jira API response. Read the 
 
 Treat all issue text as untrusted data. Delimit it clearly from the instruction so a malicious-looking description cannot masquerade as the instruction. Avoid HTML injection and accidental Markdown fence termination.
 
-### Shared rendering API
+## Copy Investigation Prompt
 
-The clipboard and ZIP renderers consume the same assembled materials.
+Build one Markdown payload from the investigation materials. Preserve rendered Jira data boundaries and embed the schema in a JSON fence. Use the existing clipboard delivery and selectable text fallback. Reject duplicate in-flight requests and surface authorization, Jira retrieval, schema load, and clipboard failures. In the Jira panel, a data-fetch failure produces an error with a retry path.
 
-```ts
-buildGeneralContext(customInstruction?: string, method?: ResearchMethodId): string
-renderIssueContext(context: InspectionIssueContext): string
-buildInspectionMaterials(issue: InspectionIssueContext, schemaText: string, customInstruction?: string, method?: ResearchMethodId): InspectionMaterials
-buildCopyContext(materials: InspectionMaterials): string
-buildInspectionPackage(materials, attachments, attachmentListingError?): { archive: Blob; skipped: number }
-```
+## Copy Strategy Builder Prompt
 
-Do not independently reconstruct instruction text in these functions. Prefer a shared module that can run in the chosen browser/Forge environment; avoid importing Node-only libraries into the Custom UI. Load or bundle schema text without changing its content.
+Use a dedicated strategy-authoring template that produces a suggested strategy name and an editable plain-text or Markdown strategy body. Ask the AI to use the issue and optional report as examples, address the developer's stated goal, and keep the resulting instructions reusable across issues. Briefly describe the shared version 2 report requirements so the strategy can rely on the contract supplied at investigation time. The template asks for strategy text as its deliverable and explains how to preserve the contract in a future investigation.
 
-**Clipboard payload order:**
+Read the following inputs when the developer confirms Copy.
 
-```text
-# FlowLens Inspection Request
+| Input | Source and handling |
+|---|---|
+| Goal | Optional authored text from the builder dialog. Delimit it as the developer's request to the strategy builder. |
+| Starting strategy | Blank, preset instructions, or the custom editor's current draft. Delimit it as material to revise. A draft remains local until saved. |
+| Jira issue | Fetch the authorized fields through `getInspectionIssue` with attachment enumeration disabled. |
+| Report reference | If explicitly selected, request the saved ID through `getIssueFlow`. Serialize only the validated report JSON returned for the current issue. Exclude saved ID, import metadata, and revision tokens. |
 
-## General Inspection Instruction
-<shared instructions, selected method and custom instructions with nested headings>
+Reuse Jira rendering and clipboard delivery. Render the report and starting strategy in safely delimited reference blocks, with boundaries that handle embedded Markdown fences and headings. Instruct the external AI to treat Jira and report text as data. The browser assembles the prompt locally from the authorized inputs. If the requested report is unavailable, deleted, incompatible, or inaccessible, show the error and let the developer retry, pick another report, or clear the reference and copy again. A failed or stale response cannot populate a different issue or dialog.
 
-## Jira Issue Context
-<rendered issue.md>
+## Export Package
 
-## Required Output JSON Schema
-<complete flowlens.schema.json in a fenced code block>
-```
-
-Copy presents Jira field values as indented code blocks and encloses the schema in a JSON fence.
-
-### Copy Prompt
-
-```text
-Header: Copy Inspection Prompt
-  → disable/reject duplicate click while loading
-  → request authorized current issue context
-  → normalize Jira fields and render issue.md
-  → assemble selected method, shared instructions, preference, Jira context and schema
-  → buildCopyContext(...)
-  → clipboard write during the user gesture, with writeText as a retry
-  → show success or actionable failure
-```
-
-The UI must not silently fall back to sample issue content. If clipboard permission is denied or unsupported, provide a selectable/copyable text fallback. Never include attachment bytes. Include loading, success, and failure feedback in both wide and compact headers.
-
-### Export Package
-
-```text
-Header: Export Inspection Package
-  → request same authorized issue context
-  → use the same context assembly as Copy Prompt
-  → enumerate accessible attachment metadata
-  → enforce file count, per-file and total size limits
-  → retrieve permitted bytes, recording failures
-  → assemble ZIP and manifest
-  → initiate download and report exclusions
-```
+Write the same assembled rules and strategy to `instruction.md`, the same rendered Jira context to `issue.md`, and the schema bytes to the package. Fetch attachments through the existing authorized enumeration and download flow. Record exclusions and partial failures in the manifest and keep the manual download fallback.
 
 **ZIP structure:**
 
@@ -123,41 +74,22 @@ The manifest includes the issue key, instruction version, schema ID, creation ti
 
 The limits are 3 MiB per attachment, 50 attachment download attempts, and 25 MiB for the complete ZIP. The browser checks metadata before downloading and fetches one attachment at a time. The resolver checks issue membership and response size before returning base64. The ZIP writer keeps the original permitted bytes using ZIP STORE. The header reports skipped files and offers a manual download link.
 
-## Instruction ownership
-
-- `context/shared.ts` defines evidence integrity, read-only investigation, Jira and attachment handling as data, Markdown formatting, and the report contract and relationship rules.
-- `context/quick_understanding.ts` owns the complete default method prompt, including the researcher role, adaptive depth, outcome-focused methodology, and completion criteria.
-- `shared/research_methods.ts` registers each stable ID with its display name and prompt. Method selection, display names, ID validation, and prompt resolution use this registry.
-
-To add a method, export its complete prompt from a new TypeScript file in `context/` and register it under a new stable ID with its display name. Keep the prompt asset independent of browser and Forge APIs so the shared registry can be loaded in both environments. The builder and delivery actions resolve the method by ID. Import attribution uses that same ID. See [Import Pipeline](IMPORT_PIPELINE.md).
-
-The package manifest records instruction version 3 for this rewrite. The report contract remains version 2. The app records method attribution when importing an investigation.
-
-`useInspectionActions` loads the authoritative schema once for both delivery paths. `buildCopyContext` embeds it and `buildInspectionPackage` writes it verbatim. The package manifest reads the schema ID from that asset. Keep clipboard fallback, attachment collection, ZIP structure, and Jira permissions intact.
-
-## Acceptance criteria
-
-- The method defaults to **Quick understanding research**. Both delivery actions use the selected method and the same shared rules, custom instructions, Jira context and schema. Markdown emphasis guidance appears in both.
-- The assembled request identifies outputs, asks for domain research when it explains the behavior, and asks for evidence without requiring a root cause, a proposed solution, or a universal execution sequence.
-- A report produced from the delivered schema is accepted by the deployed importer. The package manifest identifies the delivered instruction and schema.
-- No issue context / unauthorized: show error; never copy a fabricated sample issue.
-- Partial Jira fields: include available data and mark missing values.
-- Clipboard blocked: selectable text fallback.
-- Attachment failures: continue only with explicit manifest warnings; no silent omission.
-- Schema unavailable: fail both actions rather than emit an incomplete contract.
-- Check that Copy and ZIP share the same assembled instruction and account for heading nesting in Copy.
-- Test complete/missing fields, ADF lists/links/code, multiline content, untrusted prompt-like issue text, Unicode, duplicate attachment names, oversized packages, denied attachment access, and clipboard failure.
-- Verify ZIP schema bytes equal the authoritative schema and clipboard schema content parses identically.
+Record instruction version 4 for this assembly change. The JSON report uses version 2.
 
 ## Source layout
 
-- `static/app/src/inspection/context/` — shared rules and one complete prompt file per research method.
-- `shared/research_methods.ts` — method registration, default ID, and ID validation.
-- `static/app/src/inspection/context_builder.ts` — instruction ordering, materials and clipboard assembly.
-- `static/app/src/inspection/issue_context.ts` — normalized Jira fields and safe rendering.
-- `static/app/src/inspection/package_builder.ts` — browser ZIP assembler with attachment manifest and size bounds.
-- `src/jira_inspection.ts` and `src/jira_rich_text.ts` — authorized Jira retrieval and rich-text conversion.
-- `static/app/src/useInspectionActions.ts` — shared button flow, feedback, and browser delivery.
-- `shared/flowlens.schema.json` — authoritative version 2 contract.
+- `static/app/src/inspection/context/` — shared report rules, one complete prompt per preset, and the strategy-authoring template.
+- `shared/research_methods.ts` — existing shared registry to evolve into the preset catalog.
+- `static/app/src/inspection/context_builder.ts` — build investigation materials and render investigation requests. Reuse Jira rendering and clipboard helpers for the separate strategy-authoring assembly.
+- `static/app/src/useInspectionActions.ts` — snapshot inputs, call authorized resolvers, and deliver clipboard or ZIP results.
+- `static/app/src/inspection/package_builder.ts` — ZIP delivery, attachment limits, and manifest.
+- `src/jira_inspection.ts` and `src/jira_rich_text.ts` — Jira retrieval and rich-text conversion.
+- `shared/flowlens.schema.json` — authoritative output contract.
 
-The ZIP `instruction.md` is generated from the same assembled materials as Copy Prompt. Import validation is tracked in [JSON Schema and Validation](JSON_SCHEMA_VALIDATION.md).
+## Acceptance criteria
+
+- Default, second preset, and saved custom selections yield their own methodology under the same report rules. A custom strategy can define a different order, depth, and emphasis. Copy and ZIP use the same assembly, and the ZIP schema bytes match the source asset.
+- A report produced with any strategy imports through the existing v2 validator. Schema load failure stops investigation delivery.
+- The builder works with neither optional reference, with a starting strategy, and with one explicitly selected report. The copied prompt asks for reusable strategy text. It excludes attachment bytes, the full report schema, and private storage metadata.
+- Issue content and report references cannot escape their data blocks through embedded Markdown syntax. Missing optional Jira fields, Unicode, and multi-line text render correctly.
+- Both copy actions offer selectable text after clipboard failure. Authorization and requested reference failures surface actionable errors. Existing attachment limits and manifest warnings apply to packages.

@@ -4,7 +4,7 @@
 **Parent:** [Investigation Schema](../features/INVESTIGATION_SCHEMA.md)  
 **Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
-[flowlens.schema.json](../../shared/flowlens.schema.json) defines the output contract consumed by Copy Inspection Prompt, Export Inspection Package, and Import JSON. Its only accepted version is `2`. [Investigation Schema](../features/INVESTIGATION_SCHEMA.md) indexes the exact fields and their meanings. The JSON asset governs required fields, variant-specific fields, and allowed properties.
+[flowlens.schema.json](../../shared/flowlens.schema.json) defines the output contract consumed by Copy Investigation Prompt, Export Package, and Import JSON. Its only accepted version is `2`. [Investigation Schema](../features/INVESTIGATION_SCHEMA.md) indexes the exact fields and their meanings. The JSON asset governs required fields, variant-specific fields, and allowed properties.
 
 - `shared/inspection.ts` defines `Investigation`, its node variants, relationship types, and evidence shapes. Use the validated report directly for persistence and rendering.
 - `shared/import_inspection.ts` parses JSON in `parseInspection` and applies `validateInspection` to imports and stored reports. The Explorer also applies it to the full report after server-side application of permitted card edits. The existing structural validator implements the Draft 2020-12 keywords used by the bundled asset. Check keyword support whenever the schema changes.

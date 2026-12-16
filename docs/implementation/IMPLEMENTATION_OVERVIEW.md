@@ -16,12 +16,12 @@ FlowLens is a Jira Cloud application built on Atlassian Forge.
 | Component | Responsibility |
 |---|---|
 | Jira Integration | Retrieve Jira issue context and supporting materials. |
-| Investigation Context Builder | Assemble shared and selected-method instructions, custom preferences, Jira context, and the output schema. |
+| Investigation Context Builder | Assemble investigation materials from a selected strategy and prepare strategy-authoring requests. |
 | Schema and Validation | Define and validate structured investigation data. |
 | Investigation Import Pipeline | Validate report imports, associate their application metadata, and persist them independently. |
 | Investigation UI | Manage multi-selection and show expandable, editable cards grouped by primary target. |
 | Forge Resolver | Handle communication between the frontend and Forge services. |
-| Forge Storage | Persist one validated report per investigation, its app metadata, and private user preferences. |
+| Forge Storage | Persist one validated report per investigation, its app metadata, and a private strategy library per user and site. |
 
 The external AI remains outside the FlowLens application architecture.
 
@@ -31,9 +31,7 @@ The external AI remains outside the FlowLens application architecture.
 
 The frontend retrieves Jira issue context through the Forge resolver.
 
-One Investigation Context Builder assembles shared instructions, the selected research method, saved custom instructions, authorized issue context, and the existing v2 schema.
-
-The resulting materials are delivered through Copy Prompt or Export Package.
+The Investigation Context Builder combines shared report rules, the selected strategy, authorized issue context, and the v2 schema for **Copy Investigation Prompt** and **Export Package**. A dedicated builder template powers **Copy Strategy Builder Prompt** with the issue and optional authoring inputs. The Strategy Builder fetches a saved report through the existing authorized report resolver when the developer requests that reference.
 
 ### 3.2. External Investigation
 
@@ -47,7 +45,7 @@ FlowLens does not execute or manage this external process.
 
 The developer imports the investigation report.
 
-The import pipeline validates the report and saves it under an independent ID with its research method and import timestamp. The app owns this metadata.
+The import pipeline validates the report and saves it under an independent ID with its strategy attribution and import timestamp. The app owns this metadata.
 
 Invalid reports must not replace valid saved investigations.
 
@@ -57,13 +55,13 @@ The frontend fetches selected reports and renders each as its own section. It gr
 
 ### 3.5. Edit and retrieve
 
-The resolver authorizes and validates card edits before persisting changes to the same saved report. Revision checks protect changes across tabs and users. Forge persists investigations under the stable Jira issue ID and keeps custom instructions private to the user and site.
+The resolver authorizes and validates card edits before persisting changes to the same saved report. Revision checks protect changes across tabs and users. Forge persists investigations under the stable Jira issue ID and keeps custom strategies private to the user and site.
 
 ## 4. Implementation Specifications
 
 | Document | Responsibility |
 |---|---|
-| [Investigation Context Builder](INVESTIGATION_CONTEXT_BUILDER.md) | Method instructions and context assembly. |
+| [Investigation Context Builder](INVESTIGATION_CONTEXT_BUILDER.md) | Investigation and strategy builder prompt assembly. |
 | [JSON Schema and Validation](JSON_SCHEMA_VALIDATION.md) | JSON contract and validation rules. |
 | [Import Pipeline](IMPORT_PIPELINE.md) | Investigation report processing. |
 | [UI Design](UI_DESIGN.md) | Explorer layout, cards, and interactions. |
