@@ -10,7 +10,7 @@ Rather than relying on AI to identify the correct solution, FlowLens leverages A
 
 **The AI is the researcher. The developer is the decision-maker.**
 
-FlowLens standardizes the investigation output through one version 2 report contract. Developers choose how to investigate. They can use a developer-maintained preset or write and reuse their own prompting strategies. Each strategy can define its own role, process, and priorities.
+FlowLens provides Jira context, defines and validates the version 2 report contract, and helps developers explore, edit, and save investigations. It also manages reusable prompting strategies. Developers choose the methodology by selecting a preset or authoring their own, with help from their preferred AI if they choose.
 
 ## 2. Problem Statement
 
@@ -30,9 +30,7 @@ FlowLens addresses this gap by making the investigation itself a valuable, struc
 
 ## 3. Prompting Strategies
 
-The **Quick understanding research** preset helps developers understand a Jira issue and the implementation behind it. Other presets provide different approaches, such as evaluating possible causes of an observed mismatch. Presets are starting points for writing custom strategies.
-
-A custom strategy is a named, reusable set of instructions. Developers can write it directly or use **Copy Strategy Builder Prompt** to collaborate with their own AI. Jira issue content and an optional saved report give that conversation a concrete example. The developer reviews and saves the resulting instructions in FlowLens.
+Developer-maintained presets provide ready-to-use methodologies. Custom strategies let developers control the investigation goals, rules, and priorities. Developers can author strategies directly or use **Copy Strategy Builder Prompt** to collaborate with their preferred AI. A saved report can give that conversation a concrete example to improve.
 
 ## 4. Investigation Explorer
 
@@ -129,7 +127,7 @@ The sidebar lets developers select several saved investigations at once. Each re
 
 ## 5. Preliminary Diagnostics
 
-FlowLens encourages AI to identify potential problems discovered during research and source code investigation.
+Strategies can ask the AI to surface preliminary diagnostics. Reports can record these findings when they help explain the issue.
 
 Preliminary diagnostics may include:
 
@@ -149,20 +147,23 @@ Recommendations and proposed solutions are optional and must not overshadow the 
 
 ## 6. User Workflow
 
-1. A developer opens a Jira issue and selects a preset or a saved custom strategy.
-2. To write or improve a strategy, the developer can edit it directly or copy a Strategy Builder Prompt into their preferred AI. They can include one saved investigation to illustrate what they want to improve, then review and save the revised strategy.
-3. The developer uses **Copy Investigation Prompt** or **Export Package** to provide the selected strategy, Jira context, and version 2 output contract to their preferred AI.
-4. The AI follows the strategy and returns a structured investigation report.
-5. The developer imports the report. FlowLens validates and saves it as an independent investigation on the Jira issue.
-6. The developer uses the Explorer to review evidence, verify findings, and update cards as their understanding improves.
+1. Create or select a prompting strategy in FlowLens.
+2. Use **Copy Investigation Prompt** to prepare the strategy, Jira context, and version 2 output contract. Use **Export Package** when Jira attachments are needed.
+3. Run the investigation with the developer's preferred AI.
+4. Import the report and explore its findings in FlowLens.
+5. Identify what the strategy could do better.
+6. Use **Copy Strategy Builder Prompt** with the saved investigation as a reference.
+7. Discuss the results and refine the strategy with the developer's AI.
+8. Save and reuse the improved strategy.
+
+The developer decides when and how to refine a strategy.
 
 ## 7. Core Product Principles
 
 | Principle | Meaning |
 |---|---|
-| Research First | Prioritize acquiring relevant knowledge and understanding before proposing solutions. |
 | Output-Centered | Organize investigations around the outcomes that matter to the issue. |
-| Knowledge-Enriched | Include relevant technical knowledge beyond the source repository. |
+| Knowledge-Enriched | Give relevant technical knowledge a place in the report. |
 | Evidence-Driven | Distinguish verified facts, interpretations, and hypotheses. |
 | Relevance-Driven | Include information because it contributes to understanding the issue. |
 | Human-Controlled | Developers retain responsibility for verification and engineering decisions. |

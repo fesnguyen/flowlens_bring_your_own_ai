@@ -4,6 +4,19 @@
 **Parent:** [Investigation Context](../features/INVESTIGATION_CONTEXT.md)  
 **Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
+## Prompt inputs and ownership
+
+| Input | Owner | Use |
+|---|---|---|
+| Platform requirements | FlowLens | Describe authorized reference handling, read-only investigation, evidence integrity, and report delivery. |
+| Output contract | FlowLens | Bundle the same v2 schema bytes used for validation. Share report semantics across both prompts, including node kinds, relationship direction, and evidence conventions. |
+| Strategy methodology | Preset catalog or user library | Supply the role, goals, research process, and analysis priorities for the investigation. |
+| Dynamic context | Current Jira issue, optional saved investigation, and the user's authoring inputs | Supply issue data to the investigation and relevant references to the strategy authoring conversation. |
+
+## Strategy model
+
+Use a tagged selection with either a stable preset ID from the catalog or a custom strategy ID from the user's saved library. Both resolve to a name and instruction body for composition. Only custom strategies have user-owned storage and editing state. Keep attribution and proposed historical snapshots separate from the selection so changing a library entry affects future prompts while saved reports retain their own context.
+
 ## Investigation materials
 
 Resolve a preset from the shared registry or a custom strategy from the confirmed private library. Capture its name and instructions at action start. A strategy change during an async request applies to the next request. Both investigation delivery paths consume one materials object assembled in this order.
@@ -13,7 +26,7 @@ Resolve a preset from the shared registry or a custom strategy from the confirme
 3. Authorized current Jira issue context rendered as a clearly delimited reference.
 4. The complete authoritative [version 2 schema](../../shared/flowlens.schema.json).
 
-Keep preset prompt assets free of browser and Forge dependencies so the frontend and resolver can share the preset ID catalog. Keep the existing `quick-understanding` ID and register `root-cause-analysis` as a second stable ID. Move methodology into the respective preset files. Custom strategies supply their own methodology.
+Keep preset prompt assets free of browser and Forge dependencies so the frontend and resolver can share the preset ID catalog. Keep the existing `quick-understanding` ID. The proposed second preset uses `root-cause-analysis`. Each preset owns its methodology in one prompt asset. Adding a preset uses a new asset and registry entry. Selection, rendering, and attribution consume the registry.
 
 ### Jira issue context contract
 
@@ -41,18 +54,19 @@ Build one Markdown payload from the investigation materials. Preserve rendered J
 
 ## Copy Strategy Builder Prompt
 
-Use a dedicated strategy-authoring template that produces a suggested strategy name and an editable plain-text or Markdown strategy body. Ask the AI to use the issue and optional report as examples, address the developer's stated goal, and keep the resulting instructions reusable across issues. Briefly describe the shared version 2 report requirements so the strategy can rely on the contract supplied at investigation time. The template asks for strategy text as its deliverable and explains how to preserve the contract in a future investigation.
+Use a dedicated authoring template. Explain that FlowLens prepares Jira context, validates v2 output, and supports exploring, editing, and saving imported reports. Include the complete bundled v2 schema and the same node, relationship, and evidence semantics used by the investigation prompt. Ask the AI to clarify the developer's goals, preferences, rules, and methodology, iterate with them, and return a suggested name and reusable strategy instructions for manual review and saving.
 
-Read the following inputs when the developer confirms Copy.
+| Input | Create a strategy | Improve a strategy from a saved investigation |
+|---|---|---|
+| Builder instructions, FlowLens capabilities, v2 schema and report semantics | Include. | Include. |
+| User goal and starting strategy | Include when supplied. A preset or current draft can be a starting point. | Include when supplied. Keep user-provided text distinct from the original strategy. |
+| Jira issue | The core authoring request works without issue context. | Fetch relevant authorized issue fields without attachment enumeration. With the proposed current-context design, label these fields as current. |
+| Saved investigation | No report is required. | Fetch the report by its explicitly selected saved ID through `getIssueFlow`. Serialize only the validated v2 report. |
+| Original strategy | No historical strategy is required. | Include the original name and instructions when available and authorized. The proposed snapshot design provides these through a separate report-scoped resolver. Mark missing history as unavailable. A current preset or custom strategy supplied by the user is starting material. |
 
-| Input | Source and handling |
-|---|---|
-| Goal | Optional authored text from the builder dialog. Delimit it as the developer's request to the strategy builder. |
-| Starting strategy | Blank, preset instructions, or the custom editor's current draft. Delimit it as material to revise. A draft remains local until saved. |
-| Jira issue | Fetch the authorized fields through `getInspectionIssue` with attachment enumeration disabled. |
-| Report reference | If explicitly selected, request the saved ID through `getIssueFlow`. Serialize only the validated report JSON returned for the current issue. Exclude saved ID, import metadata, and revision tokens. |
+For improvement, ask the AI to use the selected report and original strategy to understand the prior approach and observed results, then discuss shortcomings and expectations with the user. The deliverable is reusable strategy text. FlowLens supplies the inputs for the conversation and leaves analysis and refinement to the user and their AI.
 
-Reuse Jira rendering and clipboard delivery. Render the report and starting strategy in safely delimited reference blocks, with boundaries that handle embedded Markdown fences and headings. Instruct the external AI to treat Jira and report text as data. The browser assembles the prompt locally from the authorized inputs. If the requested report is unavailable, deleted, incompatible, or inaccessible, show the error and let the developer retry, pick another report, or clear the reference and copy again. A failed or stale response cannot populate a different issue or dialog.
+Reuse schema loading, Jira rendering, and clipboard delivery. Render Jira and report text as delimited data. Render the starting and original strategies as material to discuss, with safe boundaries for embedded Markdown fences and headings. If the report can no longer be read, offer retry, a different report, or clearing the reference. An absent or inaccessible original strategy allows the report-based request to continue. Distinguish temporary load errors so the developer can retry or explicitly continue without the original. Keep internal saved IDs, revision tokens, and attachment bytes out of both copied prompts.
 
 ## Export Package
 
@@ -90,6 +104,6 @@ Record instruction version 4 for this assembly change. The JSON report uses vers
 
 - Default, second preset, and saved custom selections yield their own methodology under the same report rules. A custom strategy can define a different order, depth, and emphasis. Copy and ZIP use the same assembly, and the ZIP schema bytes match the source asset.
 - A report produced with any strategy imports through the existing v2 validator. Schema load failure stops investigation delivery.
-- The builder works with neither optional reference, with a starting strategy, and with one explicitly selected report. The copied prompt asks for reusable strategy text. It excludes attachment bytes, the full report schema, and private storage metadata.
+- Both builder scenarios embed the full v2 schema and report semantics and ask for reusable strategy text. Creation works without a report. Improvement includes the selected report, current authorized issue content, and the original strategy when available. Missing history is explicit and allows the builder to proceed. Both scenarios omit attachment bytes and internal storage metadata.
 - Issue content and report references cannot escape their data blocks through embedded Markdown syntax. Missing optional Jira fields, Unicode, and multi-line text render correctly.
 - Both copy actions offer selectable text after clipboard failure. Authorization and requested reference failures surface actionable errors. Existing attachment limits and manifest warnings apply to packages.

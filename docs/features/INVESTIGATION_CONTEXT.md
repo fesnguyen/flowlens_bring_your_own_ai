@@ -3,29 +3,29 @@
 **Authority:** Level 3 — Feature Specification  
 **Parent:** [Features Overview](FEATURES_OVERVIEW.md)
 
-## Strategy library
+## Prompting strategy management
 
-A prompting strategy has a name and reusable plain-text or Markdown instructions. It controls the AI's role, investigation steps, analytical priorities, and depth. FlowLens adds the common report requirements, evidence conventions, and rules for handling source and reference material to every investigation request. The authoritative [version 2 schema](../../shared/flowlens.schema.json) applies to every investigation.
+A prompting strategy has a name and reusable instructions. It defines the AI's role, goals, investigation steps, priorities, and depth. The library offers several developer-maintained presets. Users can create, edit, remove, select, and reuse custom strategies across investigations. They can write strategies manually or draft them with their preferred AI.
 
-| Preset | Investigation approach |
-|---|---|
-| **Quick understanding research** | Default. Identify the issue's outputs, trace how the implementation produces them, and capture the evidence and domain knowledge a developer needs to understand the behavior. |
-| **Root cause analysis** | For an observed mismatch. Compare expected and observed behavior, examine the relevant conditions, weigh plausible causes against evidence, and identify what would confirm any unresolved cause. |
+Keep preset and custom strategies available in one selector. Investigation actions use the selected saved strategy. Editor drafts remain separate until the user saves them. The [implementation overview](../implementation/IMPLEMENTATION_OVERVIEW.md#4-proposed-decisions-for-review) records the proposed preset catalog, editing behavior, default selection, and storage scope.
 
-Developers can view and copy a preset into a new custom strategy. They can create, edit, remove, and reuse their own strategies on any issue they can access on the same Jira site. Presets are read-only. Custom strategy names and instructions are private to the user's account and site.
+## Copy Investigation Prompt
 
-The selector starts with **Quick understanding research** when an issue panel opens. Saving a new strategy selects it in the current panel. Removing the selected strategy returns the selector to the default preset. A saved strategy is the input for investigation actions. Edits stay in a draft until saved. The previous private custom instruction appears as an editable **Previous custom instructions** strategy that combines the default preset with the original text.
+Prepare a request for the user's AI to conduct an investigation. Combine the fixed FlowLens requirements, selected strategy, authorized Jira issue context, and full [version 2 schema](../../shared/flowlens.schema.json).
 
-## Prompt actions
+FlowLens defines the report structure, node and relationship semantics, evidence integrity, and platform constraints. The selected strategy defines the methodology, including research sequence, techniques, and priorities. **Export Package** supplies the same investigation materials and includes permitted Jira attachments and an attachment manifest.
 
-| Action | Inputs | Result requested from the AI |
+## Copy Strategy Builder Prompt
+
+Prepare a request for the user's AI to help author a reusable strategy. In both scenarios, include FlowLens's purpose and capabilities, the complete v2 schema, report semantics, and instructions for collaborating with the user. Ask the AI to help the user articulate their investigation goals, preferences, rules, and methodology. The result is strategy text that the user can review, revise, and save manually.
+
+| Scenario | Context | What the user and AI work on |
 |---|---|---|
-| **Copy Investigation Prompt** | Selected saved strategy or preset, shared report rules, authorized Jira issue content, and full v2 schema. | A downloadable investigation report conforming to v2. |
-| **Copy Strategy Builder Prompt** | Builder instructions, authorized Jira issue content, optional developer goal, optional starting strategy or current draft, and optionally one explicitly chosen saved investigation from the current issue. | A suggested name and reusable strategy instructions the developer can review, edit, and save. |
-| **Export Package** | Same investigation materials as **Copy Investigation Prompt**, plus permitted Jira attachments and an attachment manifest. | The same v2 investigation report. |
+| Create a strategy | Core builder materials and any starting strategy or goal the user provides. | Define a reusable strategy that fits the user's investigation needs. |
+| Improve a strategy using a saved report | Core builder materials, the selected report, relevant authorized Jira issue content, and the original strategy when available. | Understand the earlier methodology and its results, discuss what the user expected, and refine the reusable instructions. |
 
-The Strategy Builder supports starting from a blank strategy, adapting a preset, or improving a custom strategy. When a developer includes a saved report, the AI uses the issue and report as examples to identify where a reusable strategy could elicit better evidence, improve coverage, or better address the developer's goal. It returns strategy text suitable for the editor. Developers copy the result back and save it themselves.
+Report referencing is optional and uses one explicitly chosen investigation from the current issue. The Explorer's selection does not choose a reference for the user. If the original strategy is unavailable, tell the user and let them continue with the report and available Jira context. They can supply a starting strategy if they have one. Label it as user-provided context.
 
-The report reference starts empty even when the Explorer displays selected reports. Only the developer's explicit choice includes a report. Both clipboard actions show success or actionable failure and offer selectable text when the clipboard is unavailable. Jira attachments are delivered through **Export Package**.
+The two clipboard actions provide feedback and selectable text when clipboard access fails. FlowLens prepares the materials and the user controls what they send to their AI. Strategy refinement happens through that conversation and the user's edits and saves.
 
-See [Investigation Context Builder](../implementation/INVESTIGATION_CONTEXT_BUILDER.md) for prompt assembly, [UI Design](../implementation/UI_DESIGN.md) for editor behavior, and [Investigation Management](INVESTIGATION_MANAGEMENT.md) for report attribution.
+See [Investigation Context Builder](../implementation/INVESTIGATION_CONTEXT_BUILDER.md) for composition and [Investigation Management](INVESTIGATION_MANAGEMENT.md#strategy-attribution) for report association.

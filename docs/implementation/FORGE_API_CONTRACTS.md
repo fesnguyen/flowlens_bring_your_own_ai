@@ -14,7 +14,7 @@
 | `getInspectionAttachment` | `{ attachmentId }` | Permitted base64 bytes after verifying membership. |
 | `listIssueFlows` | None | `{ issueKey, flows }` with ordered summaries containing `id`, `name`, `strategyAttribution`, and optional `importedAt`. |
 | `getIssueFlow` | `{ id }` | Validated `{ id, report, revision }` with `strategyAttribution` and optional `importedAt`. |
-| `importIssueAnalysis` | `{ text, strategyAttribution }` | `{ flows, saved }`, including the new saved report and revision. |
+| `importIssueAnalysis` | `{ text, strategyAttribution }` plus an optional confirmed strategy snapshot if approved | `{ flows, saved }`, including the new saved report and revision. |
 | `deleteIssueFlow` | `{ id }` | Updated summaries following confirmed removal. |
 | `saveInvestigationCard` | `{ id, nodeId, revision, changes }` | Confirmed updated record and new revision. |
 | `getPromptingStrategies` | None | `{ strategies, revision }` for the current account and site. A null revision represents an absent library record. |
@@ -29,9 +29,13 @@ Resolve strategy ownership from trusted Forge context. Read or mutate only the c
 
 Workspace calls return `{ ok: true, value }` or `{ ok: false, message }`. A save failure requiring a refresh includes `reload: true`. The server obtains Jira scope from trusted context and validates request IDs and inputs. See [Data Storage](DATA_STORAGE.md) for write guards and limits.
 
+## Proposed snapshot access
+
+If approved, add `getInvestigationStrategy` with the saved report ID as input. Use trusted issue and account context. Verify current issue visibility and the saved report's issue association before reading historical strategy text. Return `{ strategy: { name, instructions } }` for an authorized owner or `{ strategy: null }` when no accessible snapshot exists. A temporary read failure follows the resolver error contract. Standard report list, detail, card save, and export paths carry no historical strategy text. See [Data Storage](DATA_STORAGE.md#proposed-historical-strategy-context) for transaction and lifecycle rules.
+
 ## Acceptance criteria
 
 - An authorized list and detail load expose consistent sidebar metadata. A caller from a different issue or without current issue access cannot read or mutate the record.
-- Imports accept only public strategy attribution as app data. The saved report remains valid v2 JSON.
+- Shared import metadata contains public attribution. An approved snapshot uses the separate private record. The saved report validates as v2 JSON.
 - Save returns only after persistence confirms it. Stale or invalid changes fail without losing the current saved report. The UI can distinguish when a reload is needed before retry.
 - Jira retrieval and attachment access retain their existing authorization. Strategy mutations use trusted ownership and revision checks.

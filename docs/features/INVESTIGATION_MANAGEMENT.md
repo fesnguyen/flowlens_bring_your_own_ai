@@ -13,7 +13,9 @@ Multiple rows can be selected or deselected independently. The center shows the 
 
 ## Strategy attribution
 
-The import confirmation lets the developer record the preset used, **Custom strategy**, or **Unknown**. The active strategy suggests an initial choice. The developer may correct it for reports produced earlier or outside the current session. Preset attribution uses the preset name. **Custom strategy** is a generic label that keeps private names and instructions out of the shared issue record. Saved reports remain available after a strategy changes or is removed. Existing preset attribution and timestamps remain readable.
+Store strategy association as application metadata outside the v2 report. An import can identify the strategy used or proceed with unknown attribution. Attribution is a user-supplied record of the strategy used, since the investigation runs in an external AI. Existing and independently produced reports remain available to the Explorer and Strategy Builder when the strategy is unknown.
+
+The Strategy Builder can use the original strategy when FlowLens has retained it and the requesting user is authorized to access it. Changes to a strategy leave saved reports intact. See the [proposed design for historical strategy context](../implementation/DATA_STORAGE.md#proposed-historical-strategy-context).
 
 ## Report lifecycle
 

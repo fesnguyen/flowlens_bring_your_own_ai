@@ -3,7 +3,7 @@
 **Authority:** Level 3 — Feature Specification  
 **Parent:** [Features Overview](FEATURES_OVERVIEW.md)
 
-The version 2 [JSON Schema](../../shared/flowlens.schema.json) is the authoritative field contract. Each file describes one investigation and all its targets. Supported Markdown is ordinary string data in the existing textual fields. Strategy attribution, import timestamp, saved ID, and storage revision belong to the application record outside the report.
+The version 2 [JSON Schema](../../shared/flowlens.schema.json) is the authoritative field contract. Each file describes one investigation and all its targets. Supported Markdown is ordinary string data in the existing textual fields. Strategy association and any historical strategy context, import timestamp, saved ID, and storage revision belong to the application record outside the report.
 
 ## Report fields
 

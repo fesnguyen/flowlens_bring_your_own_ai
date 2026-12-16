@@ -9,7 +9,7 @@ FlowLens connects Jira issues, external AI research, and developer investigation
 
 ### 1.1. Choose or author a prompting strategy
 
-The developer selects a preset or private custom strategy. They can create or revise a strategy manually or use **Copy Strategy Builder Prompt** to ask their AI for reusable instructions. The builder can include one saved investigation as an example.
+The developer selects a preset or custom strategy. They can write a strategy manually or use **Copy Strategy Builder Prompt** with the v2 contract to collaborate with their AI. To refine a strategy after an investigation, they can include the saved report, relevant Jira context, and the original strategy when available.
 
 ### 1.2. Prepare and perform an investigation
 

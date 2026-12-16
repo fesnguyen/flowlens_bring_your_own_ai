@@ -165,8 +165,9 @@ Use the installed Jira development site:
 7. Import a version 2 investigation report, reload Jira, and verify the saved investigation and its relative impacts.
 8. Create and edit a custom strategy. Open another issue on the same site as the same user and verify the strategy is available. Confirm a second account uses its own library.
 9. Copy an investigation prompt with each preset and a custom strategy. Confirm the methodology varies and the v2 schema is identical. Compare the custom strategy prompt with the ZIP instructions.
-10. Copy a Strategy Builder Prompt without a report, then explicitly select one saved report and copy again. Verify the report content appears only in the second copy and the expected result is reusable strategy text.
-11. Remove the active custom strategy and verify the selector returns to the default preset. Remove one saved investigation and reload to verify the other investigations remain available.
+10. Copy a Strategy Builder Prompt without a report, then explicitly select one saved report and copy again. Verify both prompts include the full v2 schema and ask for reusable strategy text. The second also includes the report and authorized current Jira content.
+11. If strategy snapshots are approved, confirm the strategy when importing a report in the same panel session. Edit or remove the strategy, then verify the builder still includes the historical instructions for the importing account. Check that another account with issue access can use the report without the original strategy.
+12. Remove the active custom strategy and verify the selector returns to the default preset. Remove one saved investigation and reload to verify the other investigations remain available.
 
 The persistence feature adds the `storage:app` scope and the Custom Entity Store definition. After deploying to development for the first time with these changes, upgrade the existing development installation with `forge install --upgrade --environment development`.
 Inspect logs for unexpected errors.

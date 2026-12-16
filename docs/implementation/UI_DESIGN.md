@@ -20,13 +20,15 @@
 
 ## Prompt and strategy controls
 
+The controls below use the [proposed defaults and ownership model](IMPLEMENTATION_OVERVIEW.md#4-proposed-decisions-for-review).
+
 Place the strategy selector beside **Copy Investigation Prompt** in the header and group preset and custom options. Keep both copy actions and **Export Package** reachable in wide and narrow layouts. Provide **Manage Strategies** to open the library and editor. Show the preset name and instructions in a read-only view with an action to copy them into a new custom draft. The custom editor has **Name**, **Instructions**, **Save**, **Cancel**, and a confirmed removal for a saved custom strategy.
 
 Use confirmed library state for investigation actions. Keep unsaved edits local and ask before discarding dirty drafts. Preserve the last confirmed library and the draft when save fails. A stale library revision triggers refresh with the draft available for review. A library load failure shows a retry and leaves presets usable. After successful creation, select the new strategy. After deleting the active custom strategy or reloading a list that no longer contains it, select the default preset.
 
-**Copy Strategy Builder Prompt** opens a dialog with an optional goal, an optional starting strategy, and a single optional reference report from the current issue directory. Open it from the header with a blank starting strategy or from the editor with the current draft prefilled. The developer can clear either reference. The report starts empty and is independent of Explorer selection. Identify reports by saved ID and show the report name and import time in the chooser. Preserve the editor draft when returning from the builder. Show copy status and make the assembled fallback text selectable. The editor accepts pasted name and instructions for manual review and saving.
+**Copy Strategy Builder Prompt** opens a dialog with an optional goal, an optional starting strategy, and a single optional reference report from the current issue directory. Open it from the header with a blank starting strategy or from the editor with the current draft prefilled. The developer can clear either reference. The report starts empty and is independent of Explorer selection. Identify reports by saved ID and show the report name and import time in the chooser. When a saved report is selected, indicate whether the original strategy is available. Allow the user to continue when it is unavailable. Preserve the editor draft when returning from the builder. Show copy status and make the assembled fallback text selectable. The editor accepts pasted name and instructions for manual review and saving.
 
-In the import confirmation, show a preset, **Custom strategy**, or **Unknown** as the attribution choices. Apply the label rules in [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md). Private strategy names appear in their owner's selector and editor.
+In the import confirmation, show a preset, **Custom strategy**, or **Unknown** as the attribution choices. If snapshots are approved, offer explicit confirmation of the delivered strategy when a session candidate is available. Explain that the private copy stays with the investigation if the developer later removes the strategy from their library. Keep the import available without that confirmation. Private strategy names appear in their owner's selector and editor.
 
 ## Selection and grouping
 
