@@ -11,7 +11,7 @@
 | Component | Responsibility |
 |---|---|
 | `App.tsx` | Jira actions, prompting strategy selection, import confirmation, saved investigations and workspace-wide expansion controls. |
-| Strategy management | Preset browsing, private strategy CRUD, the draft editor, and strategy-builder input selection. Replace the single-instruction settings surface. |
+| Strategy management | Preset browsing, private strategy import and removal, and strategy-builder input selection. Replace the single-instruction settings surface. |
 | `useWorkspace.ts` | Forge Bridge and preview APIs, ordered directory, selected saved IDs, per-report loading and errors, and confirmed mutations. |
 | `InvestigationExplorer.tsx` | Per-report hierarchy, expansion, shared card occurrences, and focus navigation. |
 | `CardContent.tsx` | Inline evidence and source rendering, category-specific fields, related references and relative impacts. |
@@ -20,15 +20,11 @@
 
 ## Prompt and strategy controls
 
-The controls below use the [proposed defaults and ownership model](IMPLEMENTATION_OVERVIEW.md#4-proposed-decisions-for-review).
+Group preset and imported strategies in the selector. **Manage Strategies** provides a read-only instruction view, JSON import, and confirmed removal of a custom strategy. Custom strategy JSON can be downloaded and shared directly. A successful import selects the strategy. Removing the active strategy selects the default preset. A library loading failure leaves presets usable.
 
-Place the strategy selector beside **Copy Investigation Prompt** in the header and group preset and custom options. Keep both copy actions and **Export Package** reachable in wide and narrow layouts. Provide **Manage Strategies** to open the library and editor. Show the preset name and instructions in a read-only view with an action to copy them into a new custom draft. The custom editor has **Name**, **Instructions**, **Save**, **Cancel**, and a confirmed removal for a saved custom strategy.
+**Strategy Builder** opens a form with an optional goal, starting strategy, and single saved report from the issue directory. The report starts empty regardless of Explorer selection. Show report names and import times and indicate whether the original strategy is available. **Copy Strategy Builder Prompt** copies the assembled prompt or displays selectable fallback text.
 
-Use confirmed library state for investigation actions. Keep unsaved edits local and ask before discarding dirty drafts. Preserve the last confirmed library and the draft when save fails. A stale library revision triggers refresh with the draft available for review. A library load failure shows a retry and leaves presets usable. After successful creation, select the new strategy. After deleting the active custom strategy or reloading a list that no longer contains it, select the default preset.
-
-**Copy Strategy Builder Prompt** opens a dialog with an optional goal, an optional starting strategy, and a single optional reference report from the current issue directory. Open it from the header with a blank starting strategy or from the editor with the current draft prefilled. The developer can clear either reference. The report starts empty and is independent of Explorer selection. Identify reports by saved ID and show the report name and import time in the chooser. When a saved report is selected, indicate whether the original strategy is available. Allow the user to continue when it is unavailable. Preserve the editor draft when returning from the builder. Show copy status and make the assembled fallback text selectable. The editor accepts pasted name and instructions for manual review and saving.
-
-In the import confirmation, show a preset, **Custom strategy**, or **Unknown** as the attribution choices. If snapshots are approved, offer explicit confirmation of the delivered strategy when a session candidate is available. Explain that the private copy stays with the investigation if the developer later removes the strategy from their library. Keep the import available without that confirmation. Private strategy names appear in their owner's selector and editor.
+Report import uses the strategy ID in the validation result. Matching report and strategy badges share a color. When a strategy is unavailable, its badge can still use the ID’s color. Display a custom strategy name only when it resolves in the current user's library.
 
 ## Selection and grouping
 
@@ -50,8 +46,8 @@ Ask before discarding dirty drafts through Cancel, another edit in the same repo
 
 ## Acceptance criteria
 
-- The strategy selector, editor, and both copy actions are keyboard-accessible in narrow and wide Jira panels. An editor draft affects strategy authoring while investigations continue to use the confirmed strategy.
-- Create, edit, and remove a custom strategy and verify the result after reload and on another issue on the same site. A different account has its own library. Failed mutations preserve the confirmed state and draft.
+- The strategy selector, library, and both copy actions are keyboard-accessible in narrow and wide Jira panels.
+- Import, view, and remove a custom strategy and verify the result after reload and on another issue on the same site. A different account has its own library. Failed mutations preserve the confirmed state.
 - Choosing multiple Explorer reports does not prefill the Strategy Builder reference. Selecting one in the builder includes that report only.
 
 - Selecting multiple imports displays separate reports even when their local node IDs or names match. Import, removal, late responses, and individual load failures affect the relevant report only.

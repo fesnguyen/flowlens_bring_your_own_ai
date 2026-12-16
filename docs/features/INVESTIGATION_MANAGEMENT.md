@@ -7,21 +7,21 @@ Each imported JSON report becomes an independent saved investigation associated 
 
 ## Saved investigation sidebar
 
-List saved investigations by their stable saved IDs. Each row shows the strategy attribution label, import date and time, a selection checkbox, and applicable management actions. For example, two imports can appear as **Quick understanding research — Dec 10, 09:30** and **Quick understanding research — Dec 10, 14:20**. Long attribution labels may be shortened visually with the full label still accessible. Preserve the report name in the investigation header.
+List investigations by saved ID. Show each report name, strategy label, import time, selection checkbox, and applicable management actions. A strategy and its attributed reports use the same color.
 
 Multiple rows can be selected or deselected independently. The center shows the selected reports as separate [Investigation Explorer](INVESTIGATION_VISUALIZATION.md) sections. A newly confirmed import opens for reading while other selected investigations stay available.
 
 ## Strategy attribution
 
-Store strategy association as application metadata outside the v2 report. An import can identify the strategy used or proceed with unknown attribution. Attribution is a user-supplied record of the strategy used, since the investigation runs in an external AI. Existing and independently produced reports remain available to the Explorer and Strategy Builder when the strategy is unknown.
+Read the optional `strategyId` from the version 2 report on import. Import proceeds without an attribution choice. Reports with a private strategy ID show its name when the viewer has a matching strategy in their own library. Other viewers see **Custom strategy**. Earlier reports can show the saved preset label or **Unknown strategy**.
 
-The Strategy Builder can use the original strategy when FlowLens has retained it and the requesting user is authorized to access it. Changes to a strategy leave saved reports intact. See the [proposed design for historical strategy context](../implementation/DATA_STORAGE.md#proposed-historical-strategy-context).
+The Strategy Builder resolves the recorded ID against the presets and the requesting user's library. The selected report and current authorized Jira context are available when the strategy is missing. Removing the strategy leaves the saved report and its ID intact. Importing the same strategy JSON restores the match. See [Data Storage](../implementation/DATA_STORAGE.md).
 
 ## Report lifecycle
 
 | Operation | Requirement |
 |---|---|
-| **Import** | Add one independent record per developer-selected JSON report. Keep existing records and issue-local report naming, including the first free suffix starting at `(0)` when names repeat. Assign a saved ID, import date and time, and strategy attribution as application-managed data. |
+| **Import** | Add one independent record per developer-selected JSON report. Keep existing records and issue-local report naming, including the first free suffix starting at `(0)` when names repeat. Assign a saved ID and import time, and index any strategy ID supplied in the report. |
 | **Validate** | Check the supported version, shape, issue association on import, references, and size limits. Give actionable errors and leave saved data intact on rejection. |
 | **Persist and retrieve** | Store reports in Forge under the stable Jira issue identity. Load the directory on open and fetch selected reports on demand. Check Jira visibility for every operation and preserve site and issue isolation. Existing records remain accessible when new metadata is absent. |
 | **Remove** | Confirm removal of one investigation. Apply the change after storage confirmation. Keep other reports and their selections. |

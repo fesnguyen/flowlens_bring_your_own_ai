@@ -15,6 +15,7 @@
 | Check | Rule |
 |---|---|
 | Identity | Require at least one primary node and unique report-local node IDs. |
+| Strategy ID | Optional top-level `strategyId`. The validator checks the identifier format. Library availability does not affect report validity. |
 | Relationships | Both endpoints must resolve to distinct nodes and match the category pair in the feature spec. Reject duplicate kind/source/target triples. Every influencing and knowledge node needs at least one direct `influence` or `knowledge` link respectively. |
 | Source references | Line numbers start at 1. An `endLine` requires a `startLine` and cannot precede it. Apply the check to node source lists and individual blocks. |
 | Cross-references | Every impact `nodeId` and diagnostic `nodeIds` entry must resolve within the same report. An impact can reference any existing report-local node, including one without a direct relationship. |

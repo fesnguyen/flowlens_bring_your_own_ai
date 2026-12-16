@@ -342,3 +342,24 @@ textarea {
   .investigation-body, .primary-body { padding: 5px; }
   .node-card-header { flex-wrap: wrap; }
 }
+
+.strategy-label {
+  display: inline-block;
+  align-self: start;
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #e9edf2;
+  color: #3f5063;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.strategy-panel { max-width: min(34rem, calc(100vw - 2rem)); }
+.strategy-list { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.strategy-details { padding: 0.25rem 0 0.5rem; }
+.strategy-panel form { display: grid; gap: 0.5rem; }
+.strategy-panel select, .strategy-panel textarea { width: 100%; }
+.builder-panel { padding: 0.75rem 1rem; }
+.builder-panel .instruction-panel { position: static; width: min(100%, 34rem); }

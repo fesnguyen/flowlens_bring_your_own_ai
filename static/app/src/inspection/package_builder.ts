@@ -138,7 +138,8 @@ export function buildInspectionPackage(
   const metadata = {
     version: 1,
     issueKey: materials.issueKey,
-    instructionVersion: 3,
+    instructionVersion: materials.strategyId ? 4 : 3,
+    ...(materials.strategyId && { strategyId: materials.strategyId }),
     schemaId: (JSON.parse(materials.schema) as { $id?: string }).$id,
     createdAt: new Date().toISOString(),
     attachmentListingError,

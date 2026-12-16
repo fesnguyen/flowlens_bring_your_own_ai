@@ -41,7 +41,7 @@ The developer provides the materials to their preferred AI, which follows the se
 
 The developer imports the investigation report.
 
-The import pipeline validates the report and saves it under an independent ID with its strategy attribution and import timestamp. The app owns this metadata.
+The import pipeline validates the report and saves it under an independent ID with its strategy attribution and import timestamp. The report supplies the strategy ID when available. The app assigns the saved ID and import timestamp.
 
 Invalid imports leave saved investigations intact.
 
@@ -53,21 +53,16 @@ The frontend fetches selected reports and renders each as its own section. It gr
 
 The resolver authorizes and validates card edits before persisting changes to the same saved report. Revision checks protect changes across tabs and users. Forge persists investigations under the stable Jira issue ID and stores reusable custom strategies separately from shared issue reports.
 
-## 4. Proposed decisions for review
+## 4. Strategy decisions
 
-The product requirements are defined in [Investigation Context](../features/INVESTIGATION_CONTEXT.md) and [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md). The following choices are proposed for approval before implementation.
-
-| Decision | Proposal | Reason |
-|---|---|---|
-| Custom strategy scope | Store the library per Atlassian account and Jira site in Forge. | Reuse existing preference isolation and allow reuse across issues. |
-| Default selection | Start each issue panel with **Quick understanding research**. Select a newly created strategy and return to the default if the selected custom strategy is removed. | Provide a usable starting point and a clear fallback. |
-| Initial presets | **Quick understanding research** for tracing outputs and building understanding. **Root cause analysis** for weighing explanations of an observed mismatch against evidence. | Offer two distinct approaches using the same report contract. |
-| Preset editing | Make presets read-only and offer duplication into the custom library. | Preserve a shared starting point and give users control over their copies. |
-| Historical strategy | Optionally save a private, immutable copy of the exact strategy used as app-managed data linked to the saved investigation. Ask the user to confirm the association at import. | A mutable strategy ID cannot explain earlier results after an edit or removal. |
-| Jira context | Fetch the current authorized Jira fields when preparing a report-based Strategy Builder Prompt. Label them as current. Defer storing historical Jira text. | Jira fields can change. Current reads respect current permissions and avoid retaining another copy of issue content. |
-| Missing history | Use the selected report and current Jira context. Label the original strategy as unavailable and let the user supply their own starting text. | Older, shared, and externally generated reports remain useful even when historical text is unavailable. |
-
-[Data Storage](DATA_STORAGE.md#proposed-historical-strategy-context) evaluates snapshot tradeoffs. [Import Pipeline](IMPORT_PIPELINE.md#proposed-snapshot-linking) describes how the user confirms the link without changing the report contract.
+| Decision | Behavior |
+|---|---|
+| Scope | Store imported strategies per Atlassian account and Jira site. Share strategy JSON directly with colleagues who request it. |
+| Selection | Start with **Quick understanding research**. Select a newly imported strategy and return to the default when the active strategy is removed. |
+| Presets | **Quick understanding research** traces outcomes. **Root cause analysis** weighs explanations of an observed mismatch against evidence. |
+| Strategy identity | Import an immutable JSON strategy. The same normalized name and instructions produce the same ID across accounts. |
+| Report attribution | Copy the selected strategy ID into the report JSON. Resolve it against presets and the viewer’s library. |
+| Builder reference | Include one explicitly selected report and current authorized Jira fields. Include its strategy when the recorded ID resolves. |
 
 ## 5. Implementation Specifications
 

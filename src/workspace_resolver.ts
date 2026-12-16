@@ -51,7 +51,25 @@ export function workspaceResolver(store: InvestigationStore, jira: Pick<JiraInsp
     }
     return { tenant, issueId: id, issueKey: issue.key };
   }
+  function strategyRevision(revision: unknown) {
+    if (revision !== null && (typeof revision !== 'string' || !uuid.test(revision))) {
+      throw new WorkspaceError('Reload your strategy library before making changes.', true);
+    }
+    return revision;
+  }
+
   return {
+    getStrategies: (context: ForgeContext) => result(async () => storage.getStrategies(userScope(context)),
+      'Could not load your strategies. Try again.'),
+
+    addStrategy: (context: ForgeContext, input: unknown, revision: unknown) => result(async () =>
+      storage.addStrategy(userScope(context), input, strategyRevision(revision)),
+    'Could not confirm the strategy import. Reload your strategy library.', true),
+
+    removeStrategy: (context: ForgeContext, id: unknown, revision: unknown) => result(async () =>
+      storage.removeStrategy(userScope(context), id, strategyRevision(revision)),
+    'Could not confirm the removal. Reload your strategy library.', true),
+
     list: (context: ForgeContext) => result(async () => {
       const scope = await issueScope(context);
       return { issueKey: scope.issueKey, flows: await storage.list(scope) };

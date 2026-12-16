@@ -30,7 +30,7 @@ FlowLens addresses this gap by making the investigation itself a valuable, struc
 
 ## 3. Prompting Strategies
 
-Developer-maintained presets provide ready-to-use methodologies. Custom strategies let developers control the investigation goals, rules, and priorities. Developers can author strategies directly or use **Copy Strategy Builder Prompt** to collaborate with their preferred AI. A saved report can give that conversation a concrete example to improve.
+Developer-maintained presets provide ready-to-use methodologies. Custom strategies let developers control the investigation goals, rules, and priorities. Developers import strategy JSON into a private library or use **Copy Strategy Builder Prompt** to author that JSON with their preferred AI. A saved report can give that conversation a concrete example to improve.
 
 ## 4. Investigation Explorer
 
@@ -147,14 +147,14 @@ Recommendations and proposed solutions are optional and must not overshadow the 
 
 ## 6. User Workflow
 
-1. Create or select a prompting strategy in FlowLens.
+1. Select a preset or import and select a strategy in FlowLens.
 2. Use **Copy Investigation Prompt** to prepare the strategy, Jira context, and version 2 output contract. Use **Export Package** when Jira attachments are needed.
 3. Run the investigation with the developer's preferred AI.
 4. Import the report and explore its findings in FlowLens.
 5. Identify what the strategy could do better.
 6. Use **Copy Strategy Builder Prompt** with the saved investigation as a reference.
 7. Discuss the results and refine the strategy with the developer's AI.
-8. Save and reuse the improved strategy.
+8. Import and reuse the improved strategy JSON.
 
 The developer decides when and how to refine a strategy.
 

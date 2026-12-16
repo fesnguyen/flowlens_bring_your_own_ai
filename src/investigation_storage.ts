@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { applyCardChanges } from '../shared/card_edit';
-import { defaultResearchMethod, isResearchMethod } from '../shared/research_methods';
+import { defaultResearchMethod, isResearchMethod, researchMethods } from '../shared/research_methods';
+import { strategyIdentity, validateStrategy, type PromptStrategy, type StrategyLibrary } from '../shared/strategy';
 import { parseInspection, validateInspection } from '../shared/import_inspection';
 import {
   availableInvestigationName, defaultPreference, jsonBytes, maxCardSavePayloadBytes, maxImportPayloadBytes, maxRecordBytes,
@@ -52,9 +53,10 @@ async function readInvestigation(store: InvestigationStore, prefix: string, id: 
   try {
     if (saved.data?.id !== id) throw new Error('Stored ID mismatch');
     validateInspection(saved.data.report);
-    const { report, method, importedAt } = saved.data;
+    const { report, strategyId = report.strategyId, method, importedAt } = saved.data;
     return {
       id, report, revision: saved.revision,
+      ...(strategyId && { strategyId }),
       ...(method !== undefined && { method }),
       ...(importedAt !== undefined && { importedAt }),
     };
@@ -65,7 +67,65 @@ async function readInvestigation(store: InvestigationStore, prefix: string, id: 
 
 /** Owns issue indexes, reports and account preferences, independently of Forge transport. */
 export function investigationStorage(store: InvestigationStore) {
+  async function getStrategies(scope: UserScope): Promise<StrategyLibrary> {
+    const key = `strategies:${identity(scope.tenant, scope.accountId)}`;
+    const saved = await store.get<{ strategies: PromptStrategy[] }>(key);
+    if (saved) return { strategies: saved.data.strategies, revision: saved.revision };
+    const legacy = await store.get<{ text: string }>(instructionKey(scope));
+    const text = legacy?.data.text.trim();
+    if (!text) return { strategies: [], revision: null };
+    const input = {
+      name: 'Previous custom instructions',
+      instructions: researchMethods[defaultResearchMethod].instructions + '\n\n# Custom Investigation Preferences\n\n' +
+        'Apply these preferences within the foundational investigation rules and the required JSON Schema.\n\n' +
+        text,
+    };
+    return { strategies: [{ ...input, id: strategyId(input) }], revision: null };
+  }
+
+  function strategyId(input: { name: string; instructions: string }) {
+    return 'custom:' + createHash('sha256').update(strategyIdentity(input)).digest('hex');
+  }
+
+  async function changeStrategies(scope: UserScope, expected: string | null, change: (strategies: PromptStrategy[]) => PromptStrategy[]) {
+    const library = await getStrategies(scope);
+    const conflict = () => new WorkspaceError('Your strategy library changed. Reload it before trying again.', true);
+    if (library.revision !== expected) throw conflict();
+    const strategies = change(library.strategies);
+    if (strategies === library.strategies) return library;
+    const key = `strategies:${identity(scope.tenant, scope.accountId)}`;
+    const data = { strategies };
+    if (jsonBytes(data) > 219 * 1024) {
+      throw new WorkspaceError('Your strategy library is full. Remove a strategy before importing another.');
+    }
+    const value = record(data);
+    if (!await store.commit(key, expected, [{ key, value }])) throw conflict();
+    return { strategies, revision: value.revision };
+  }
+
   return {
+    getStrategies,
+
+    addStrategy(scope: UserScope, input: unknown, expected: string | null) {
+      let strategy;
+      try {
+        strategy = validateStrategy(input);
+      } catch (error) {
+        throw new WorkspaceError(error instanceof Error ? error.message : 'Invalid strategy file.');
+      }
+      const id = strategyId(strategy);
+      return changeStrategies(scope, expected, strategies => strategies.some(item => item.id === id)
+        ? strategies
+        : [...strategies, { ...strategy, id }]);
+    },
+
+    removeStrategy(scope: UserScope, id: unknown, expected: string | null) {
+      if (typeof id !== 'string' || !/^custom:[0-9a-f]{64}$/.test(id)) {
+        throw new WorkspaceError('Select a custom strategy to remove.');
+      }
+      return changeStrategies(scope, expected, strategies => strategies.filter(item => item.id !== id));
+    },
+
     async list(scope: IssueScope): Promise<InvestigationSummary[]> {
       const directory = await store.get<Directory>(issuePrefix(scope));
       return directory?.data.flows ?? [];
@@ -75,8 +135,8 @@ export function investigationStorage(store: InvestigationStore) {
       return readInvestigation(store, issuePrefix(scope), id);
     },
 
-    async import(scope: IssueScope, text: unknown, method: unknown = defaultResearchMethod) {
-      if (!isResearchMethod(method)) throw new WorkspaceError('Choose a valid research method.');
+    async import(scope: IssueScope, text: unknown, method?: unknown) {
+      if (method !== undefined && !isResearchMethod(method)) throw new WorkspaceError('Choose a valid research method.');
       if (typeof text !== 'string' || jsonBytes({ text, method }) > maxImportPayloadBytes) {
         throw new WorkspaceError('The import exceeds the 450 KB request limit. Reduce the report size.');
       }
@@ -95,7 +155,12 @@ export function investigationStorage(store: InvestigationStore) {
         const current = await store.get<Directory>(prefix);
         const flows = current?.data.flows ?? [];
         const name = availableInvestigationName(report.investigation.name, flows);
-        const saved: StoredInvestigation = { id, method, importedAt, report: { ...report, investigation: { ...report.investigation, name } } };
+        const saved: StoredInvestigation = {
+          id,
+          ...(report.strategyId ? { strategyId: report.strategyId } : method ? { method } : {}),
+          importedAt,
+          report: { ...report, investigation: { ...report.investigation, name } },
+        };
         const value = record(saved);
         const next = [...flows, summarizeInvestigation(saved)];
         if (await store.commit(prefix, current?.revision ?? null, [

@@ -1,14 +1,20 @@
 
 import { useEffect, useRef, useState } from 'react';
 import schemaText from '../../../shared/flowlens.schema.json?raw';
-import type { ResearchMethodId } from '../../../shared/research_methods';
+import type { PromptStrategy } from '../../../shared/strategy';
 import type { ResolverDefinitions } from '../../../src/definitions';
-import { buildCopyContext, buildInspectionMaterials } from './inspection/context_builder';
+import { buildCopyContext, buildInspectionMaterials, buildStrategyBuilderContext } from './inspection/context_builder';
 import { collectAttachments, copyPrompt } from './inspection/inspection_actions';
 import { buildInspectionPackage } from './inspection/package_builder';
 
 // Supported inspection actions triggered by the header buttons.
 export type InspectionAction = 'copy' | 'export';
+type StrategyBuilderRequest = {
+  goal: string;
+  starting?: PromptStrategy;
+  reportId?: string;
+  strategies: PromptStrategy[];
+};
 
 /**
  * Feedback — Result of an inspection action, displayed in the UI.
@@ -45,7 +51,7 @@ type Feedback = {
  */
 export function useInspectionActions() {
   // UI STATE: Tracks the active action and its user-facing feedback.
-  const [busy, setBusy] = useState<InspectionAction>();
+  const [busy, setBusy] = useState<InspectionAction | 'builder'>();
   const [feedback, setFeedback] = useState<Feedback>();
 
   // Prevent concurrent actions, including rapid clicks before React re-renders.
@@ -94,7 +100,8 @@ export function useInspectionActions() {
    *
    * @param action - 'copy' or 'export'.
    */
-  async function run(action: InspectionAction, method: ResearchMethodId, customInstruction?: string) {
+  async function run(...request: [InspectionAction, PromptStrategy] | ['builder', StrategyBuilderRequest]) {
+    const [action, input] = request;
     // STEP 1: Ignore additional clicks while an action is already running.
     if (running.current) return;
 
@@ -112,6 +119,35 @@ export function useInspectionActions() {
     let errorMessage = 'Open FlowLens from a Jira issue and try again.';
 
     try {
+      if (action === 'builder') {
+        const prompt = (async () => {
+          if (!input.reportId) return buildStrategyBuilderContext(schemaText, input.goal, input.starting);
+          const { makeInvoke } = await import('@forge/bridge');
+          const invoke = makeInvoke<ResolverDefinitions>();
+          errorMessage = 'Could not load the reference investigation or current Jira context. Try again.';
+          const [saved, current] = await Promise.all([
+            invoke('getIssueFlow', { id: input.reportId }),
+            invoke('getInspectionIssue', { includeAttachments: false }),
+          ]);
+          if (!saved.ok || !current.ok) {
+            errorMessage = !saved.ok ? saved.message : !current.ok ? current.message : errorMessage;
+            throw new Error(errorMessage);
+          }
+          const { report } = saved.value;
+          const strategyId = report.strategyId;
+          return buildStrategyBuilderContext(schemaText, input.goal, input.starting, {
+            report, issue: current.issue, strategyId,
+            strategy: input.strategies.find(strategy => strategy.id === strategyId),
+          });
+        })();
+        const copy = await copyPrompt(prompt, navigator.clipboard);
+        if (active.current) {
+          setFeedback(copy.copied ? { message: 'Strategy builder prompt copied.' }
+            : { message: 'Clipboard access was blocked. Copy the selected prompt below.', prompt: copy.text });
+        }
+        return;
+      }
+
       /**
        * STEP 2: Prepare inspection materials from the current Jira issue.
        *
@@ -144,7 +180,7 @@ export function useInspectionActions() {
         return {
           invoke,
           result,
-          materials: buildInspectionMaterials(result.issue, schemaText, customInstruction, method),
+          materials: buildInspectionMaterials(result.issue, schemaText, undefined, undefined, input),
         };
       });
 

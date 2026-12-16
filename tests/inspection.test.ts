@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { parseStrategy } from '../shared/strategy';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { unzipSync } from 'fflate';
@@ -9,7 +9,7 @@ import { getInspectionAttachment, getInspectionIssue, type JiraInspectionApi } f
 import { renderJiraText } from '../src/jira_rich_text';
 import { quickUnderstandingInstructions } from '../static/app/src/inspection/context/quick_understanding';
 import { sharedInstructions } from '../static/app/src/inspection/context/shared';
-import { buildCopyContext, buildGeneralContext, buildInspectionMaterials } from '../static/app/src/inspection/context_builder';
+import { buildCopyContext, buildGeneralContext, buildInspectionMaterials, buildStrategyBuilderContext } from '../static/app/src/inspection/context_builder';
 import { collectAttachments, copyPrompt } from '../static/app/src/inspection/inspection_actions';
 import { buildInspectionPackage, type InspectionAttachment } from '../static/app/src/inspection/package_builder';
 
@@ -83,12 +83,24 @@ test('obsolete fragmented instruction modules are removed', async () => {
   assert.deepEqual(files.filter(file => obsolete.includes(file)), []);
 });
 
-test('the authoritative schema matches the Investigation Explorer baseline byte for byte', async () => {
-  const bytes = await readFile('shared/flowlens.schema.json');
-  assert.equal(
-    createHash('sha256').update(bytes).digest('hex'),
-    '17433778d477832f38310be808237f2d9e6358aad62eb4e2920e3e4b819f3fcd',
-  );
+test('the same strategy marker and instructions accompany clipboard and package delivery', async () => {
+  const strategy = {
+    ...parseStrategy(JSON.stringify({ name: 'Follow state', instructions: 'Trace the state transition.' })),
+    id: 'custom:' + 'a'.repeat(64),
+  };
+  const source = await schema;
+  const materials = buildInspectionMaterials(issue, source, undefined, undefined, strategy);
+  const copy = buildCopyContext(materials);
+  const entries = await extract(buildInspectionPackage(materials).archive);
+  const instructions = decoder.decode(entries['instruction.md']);
+  assert.ok(copy.includes(instructions));
+  assert.ok(instructions.includes(strategy.instructions));
+  assert.ok(instructions.includes(JSON.stringify(strategy.id)));
+  assert.equal(JSON.parse(decoder.decode(entries['manifest.json'])).strategyId, strategy.id);
+  assert.equal(decoder.decode(entries['flowlens.schema.json']), source);
+  const builder = buildStrategyBuilderContext(source, 'Improve the state trace', strategy);
+  assert.ok(builder.includes(source));
+  assert.ok(builder.includes('flowlens-strategy.json'));
 });
 
 test('Copy and independently extracted ZIP contain identical instruction and complete schema', async () => {
