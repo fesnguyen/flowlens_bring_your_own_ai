@@ -5,7 +5,9 @@
 
 ## Prompting strategy management
 
-A prompting strategy is a reusable name and instruction body. The selector offers FlowLens presets and strategies imported from JSON into the current user's private library for the Jira site. Users can read, download, and remove their imported strategies. To refine a strategy, import a new JSON file. A colleague can ask for the strategy JSON and import their own copy.
+A prompting strategy is a reusable name and instruction body. The selector offers FlowLens presets and strategies imported from JSON into the current user's private library for the Jira site. Users can read, download, and remove their imported strategies. Removal hides the strategy from new selections and retains its original contents for report references. Importing the same JSON makes it selectable again. To use revised instructions, import a new JSON file. A colleague can ask for the strategy JSON and import their own copy.
+
+Each released developer preset revision has its own immutable ID, name, and instructions. The selector shows the current revision. Earlier revisions remain available for reports that reference their IDs.
 
 ## Copy Investigation Prompt
 
@@ -22,7 +24,7 @@ Prepare a request for the user's AI to help author a reusable strategy. In both 
 | Create a strategy | Core builder materials and any starting strategy or goal the user provides. | Define a reusable strategy that fits the user's investigation needs. |
 | Improve a strategy using a saved report | Core builder materials, the selected report, relevant authorized Jira issue content, and the original strategy when available. | Understand the earlier methodology and its results, discuss what the user expected, and refine the reusable instructions. |
 
-Report referencing is optional and uses one explicitly chosen investigation from the current issue. The Explorer's selection does not choose a reference for the user. If the original strategy is unavailable, tell the user and let them continue with the report and available Jira context. They can supply a starting strategy if they have one. Label it as user-provided context.
+Report referencing is optional and uses one explicitly chosen investigation from the current issue. The Explorer's selection does not choose a reference for the user. Resolve the report's ID against all preset revisions and the current user's private library, including removed strategies. If the original strategy is unavailable, tell the user and let them continue with the report and available Jira context. They can supply a starting strategy if they have one. Label it as user-provided context.
 
 The two clipboard actions provide feedback and selectable text when clipboard access fails. FlowLens prepares the materials and the user controls what they send to their AI. Strategy refinement happens through that conversation and the user’s next JSON import.
 

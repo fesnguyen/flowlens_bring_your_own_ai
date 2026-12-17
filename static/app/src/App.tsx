@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle, ArrowDownToLine, Check, Copy, GitBranch, GitFork, LoaderCircle, Trash2, Upload, X,
 } from 'lucide-react';
-import { defaultResearchMethod, isResearchMethod } from '../../../shared/research_methods';
-import { presetStrategies, type PromptStrategy } from '../../../shared/strategy';
+import { defaultResearchMethod } from '../../../shared/research_methods';
+import { activePresetStrategies, presetStrategies, type PromptStrategy } from '../../../shared/strategy';
 import type { InvestigationSummary } from '../../../shared/workspace';
 import { InvestigationExplorer } from './InvestigationExplorer';
 import { importDate, StrategyBuilderPanel, StrategyLabel, StrategyLibraryPanel } from './StrategyControls';
@@ -76,14 +76,17 @@ export default function App() {
   const promptField = useRef<HTMLTextAreaElement>(null);
   const actionTrigger = useRef<HTMLElement>();
 
-  const strategies = [...presetStrategies, ...(library?.strategies ?? [])];
-  const strategy = strategies.find(item => item.id === strategyId) ?? presetStrategies[0]!;
+  const customStrategies = library?.strategies ?? [];
+  const removedStrategies = library?.removedStrategies ?? [];
+  const availableStrategies = [...activePresetStrategies, ...customStrategies];
+  const historicalStrategies = [...presetStrategies, ...customStrategies, ...removedStrategies];
+  const strategy = availableStrategies.find(item => item.id === strategyId) ?? activePresetStrategies[0]!;
   const canInspect = Boolean(!preview && issueKey && !loading && !busy);
   useEffect(() => {
-    if (library && !isResearchMethod(strategyId) && !library.strategies.some(item => item.id === strategyId)) {
+    if (library && strategy.id !== strategyId) {
       setStrategyId(defaultResearchMethod);
     }
-  }, [library, strategyId]);
+  }, [library, strategy.id, strategyId]);
   const canImport = Boolean(issueKey && !loading && !mutation && !pendingImport);
 
   useEffect(() => {
@@ -126,9 +129,9 @@ export default function App() {
         <label className="method-picker">
           Strategy
           <select value={strategy.id} disabled={Boolean(busy)} onChange={event => setStrategyId(event.currentTarget.value)}>
-            <optgroup label="Presets">{presetStrategies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>
-            {!!library?.strategies.length && <optgroup label="My strategies">
-              {library.strategies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            <optgroup label="Presets">{activePresetStrategies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>
+            {!!customStrategies.length && <optgroup label="My strategies">
+              {customStrategies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </optgroup>}
           </select>
         </label>
@@ -152,7 +155,8 @@ export default function App() {
         <div className="instruction-settings">
           <button type="button" className="button button-quiet" aria-expanded={showLibrary}
             onClick={() => setShowLibrary(open => !open)}>Manage Strategies</button>
-          {showLibrary && <StrategyLibraryPanel all={strategies} library={library} loading={workspace.libraryLoading}
+          {showLibrary && <StrategyLibraryPanel all={[...availableStrategies, ...removedStrategies]} library={library}
+            loading={workspace.libraryLoading}
             loadError={workspace.libraryError} onReload={workspace.retryLibrary}
             onAdd={async input => {
               const id = await workspace.addStrategy(input);
@@ -161,9 +165,10 @@ export default function App() {
         </div>
       </header>
       {showBuilder && <div className="builder-panel">
-        <StrategyBuilderPanel flows={flows} strategies={strategies} busy={Boolean(busy)} preview={preview}
+        <StrategyBuilderPanel flows={flows} strategies={availableStrategies} history={historicalStrategies}
+          busy={Boolean(busy)} preview={preview}
           onClose={() => { setShowBuilder(false); actionTrigger.current?.focus(); }}
-          onCopy={(goal, starting, reportId) => void run('builder', { goal, starting, reportId, strategies })} />
+          onCopy={(goal, starting, reportId) => void run('builder', { goal, starting, reportId, strategies: historicalStrategies })} />
       </div>}
 
       <input ref={importInput} type="file" accept=".json,application/json" hidden aria-label="Import FlowLens analysis JSON"
@@ -253,7 +258,7 @@ export default function App() {
                 <div id="saved-investigation-list" className={'sidebar-body' + (sidebarOpen ? ' sidebar-open' : '')}>
                   <ul className="flow-list">
                     {flows.map(flow => (
-                      <InvestigationRow key={flow.id} flow={flow} strategies={strategies} checked={selected.includes(flow.id)}
+                      <InvestigationRow key={flow.id} flow={flow} strategies={historicalStrategies} checked={selected.includes(flow.id)}
                         disabled={Boolean(mutation)} onToggle={() => {
                           if (!selected.includes(flow.id) || confirmDiscard(flow.id)) {
                             dirtyReports.current.delete(flow.id);

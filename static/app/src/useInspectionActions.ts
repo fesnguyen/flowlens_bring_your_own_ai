@@ -133,11 +133,8 @@ export function useInspectionActions() {
             errorMessage = !saved.ok ? saved.message : !current.ok ? current.message : errorMessage;
             throw new Error(errorMessage);
           }
-          const { report } = saved.value;
-          const strategyId = report.strategyId;
           return buildStrategyBuilderContext(schemaText, input.goal, input.starting, {
-            report, issue: current.issue, strategyId,
-            strategy: input.strategies.find(strategy => strategy.id === strategyId),
+            report: saved.value.report, issue: current.issue, strategies: input.strategies,
           });
         })();
         const copy = await copyPrompt(prompt, navigator.clipboard);

@@ -20,11 +20,11 @@
 
 ## Prompt and strategy controls
 
-Group preset and imported strategies in the selector. **Manage Strategies** provides a read-only instruction view, JSON import, and confirmed removal of a custom strategy. Custom strategy JSON can be downloaded and shared directly. A successful import selects the strategy. Removing the active strategy selects the default preset. A library loading failure leaves presets usable.
+Group current preset revisions and available custom strategies in the selector. **Manage Strategies** provides a read-only instruction view, JSON import, and confirmed removal of a custom strategy. Custom strategy JSON can be downloaded and shared directly. A successful import selects the strategy. Removing the selected strategy selects the default preset. Removed strategies remain readable and downloadable in Manage Strategies. Importing the same JSON restores availability. A library loading failure leaves presets usable.
 
-**Strategy Builder** opens a form with an optional goal, starting strategy, and single saved report from the issue directory. The report starts empty regardless of Explorer selection. Show report names and import times and indicate whether the original strategy is available. **Copy Strategy Builder Prompt** copies the assembled prompt or displays selectable fallback text.
+**Strategy Builder** opens a form with an optional goal, starting strategy, and single saved report from the issue directory. The report starts empty regardless of Explorer selection. Show report names and import times. When the original strategy resolves, show its name in its original badge color, including historical presets and removed custom strategies. **Copy Strategy Builder Prompt** copies the assembled prompt or displays selectable fallback text.
 
-Report import uses the strategy ID in the validation result. Matching report and strategy badges share a color. When a strategy is unavailable, its badge can still use the ID’s color. Display a custom strategy name only when it resolves in the current user's library.
+Report import uses the strategy ID in the validation result. Matching report and strategy badges share a color. Badge colors are derived from the strategy ID and survive strategy removal and preset revisions on reports referencing the original ID. Display a custom strategy name only when it resolves in the current user's library.
 
 ## Selection and grouping
 
@@ -47,7 +47,7 @@ Ask before discarding dirty drafts through Cancel, another edit in the same repo
 ## Acceptance criteria
 
 - The strategy selector, library, and both copy actions are keyboard-accessible in narrow and wide Jira panels.
-- Import, view, and remove a custom strategy and verify the result after reload and on another issue on the same site. A different account has its own library. Failed mutations preserve the confirmed state.
+- Import, view, and remove a custom strategy and verify the result after reload and on another issue on the same site. A different account has its own library. Verify removal hides the strategy from both selectors and retains its name and color on reports. Re-import restores the original entry. Failed mutations preserve the confirmed state.
 - Choosing multiple Explorer reports does not prefill the Strategy Builder reference. Selecting one in the builder includes that report only.
 
 - Selecting multiple imports displays separate reports even when their local node IDs or names match. Import, removal, late responses, and individual load failures affect the relevant report only.

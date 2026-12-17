@@ -314,17 +314,29 @@ test('strategy JSON stays private, re-imports with the same ID and leaves shared
   assert.equal(imported.saved.method, undefined);
   assert.equal(imported.flows[0].strategyId, strategy.id);
   assert.ok(!JSON.stringify(imported).includes(input.instructions));
-  await service.removeStrategy(user, strategy.id, library.revision);
+  const removed = await service.removeStrategy(user, strategy.id, library.revision);
+  assert.deepEqual(removed.strategies, []);
+  assert.deepEqual(removed.removedStrategies, [strategy]);
+  assert.deepEqual(await investigationStorage(store).getStrategies(user), removed);
+  assert.deepEqual((await service.getStrategies(other)).removedStrategies, []);
+  await assert.rejects(service.addStrategy(user, input, library.revision), /library changed/);
   assert.deepEqual(await service.get(issue, imported.saved.id), imported.saved);
+  assert.deepEqual(await service.list(issue), imported.flows);
+  const restored = await service.addStrategy(user, input, removed.revision);
+  assert.deepEqual(restored.strategies, [strategy]);
+  assert.deepEqual(restored.removedStrategies, []);
+  assert.deepEqual(await service.addStrategy(user, input, restored.revision), restored);
   const colleague = await service.addStrategy(other, input, null);
   assert.deepEqual(colleague.strategies, [strategy]);
 });
 
-test('removing the projected legacy strategy persists an empty library', async () => {
+test('removing the projected legacy strategy retains its original instructions for lookup', async () => {
   const service = investigationStorage(new TransactionStore());
   await service.saveInstruction(user, 'Focus on retries.', null);
   const library = await service.getStrategies(user);
   assert.match(library.strategies[0].instructions, /Focus on retries/);
   await service.removeStrategy(user, library.strategies[0].id, library.revision);
-  assert.deepEqual((await service.getStrategies(user)).strategies, []);
+  const next = await service.getStrategies(user);
+  assert.deepEqual(next.strategies, []);
+  assert.deepEqual(next.removedStrategies, library.strategies);
 });

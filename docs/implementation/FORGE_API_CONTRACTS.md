@@ -17,13 +17,13 @@
 | `importIssueAnalysis` | `{ text }` | `{ flows, saved }`, including the new saved report and revision. |
 | `deleteIssueFlow` | `{ id }` | Updated summaries following confirmed removal. |
 | `saveInvestigationCard` | `{ id, nodeId, revision, changes }` | Confirmed updated record and new revision. |
-| `getStrategies` | None | `{ strategies, revision }` for the current account and site. A null revision represents an absent library record. |
-| `addStrategy` | `{ strategy: { name, instructions }, revision }` | Updated library. The server derives the stable ID from the validated contents. |
-| `removeStrategy` | `{ id, revision }` | Updated library with new revision after removal. |
+| `getStrategies` | None | `{ strategies, removedStrategies, revision }` for the current account and site. A null revision represents an absent library record. |
+| `addStrategy` | `{ strategy: { name, instructions }, revision }` | Updated library. The server derives the stable ID from the validated contents and makes a matching removed entry available again. |
+| `removeStrategy` | `{ id, revision }` | Updated library with the strategy moved to `removedStrategies` and a new revision. |
 
 `CardSave` and `CardChanges` in `shared/card_edit.ts` define the allowed save fields. Optional scalar text can be cleared with `null`. The optional `blocks` payload supplies the desired list of blocks. Existing blocks are referenced by their index in the expected revision, and new blocks omit the index. Validate and apply changes server-side, then validate the full report before persisting it.
 
-Resolve strategy ownership from trusted Forge context. Only the caller's library can be read or mutated. The Strategy Builder uses `getIssueFlow` for the explicitly selected report and `getInspectionIssue` for current issue content. It looks up the report's optional `strategyId` in presets and the caller's library.
+Resolve strategy ownership from trusted Forge context. Only the caller's library can be read or mutated. The Strategy Builder uses `getIssueFlow` for the explicitly selected report and `getInspectionIssue` for current issue content. It looks up the report's optional `strategyId` in all released preset revisions and both lists in the caller's private library.
 
 Workspace calls return `{ ok: true, value }` or `{ ok: false, message }`. A save failure requiring a refresh includes `reload: true`. The server obtains Jira scope from trusted context and validates request IDs and inputs. See [Data Storage](DATA_STORAGE.md) for write guards and limits.
 

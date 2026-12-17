@@ -166,8 +166,9 @@ Use the installed Jira development site:
 8. Import and view a custom strategy. Open another issue on the same site as the same user and verify the strategy is available. Confirm a second account uses its own library.
 9. Copy an investigation prompt with each preset and a custom strategy. Confirm the methodology varies and the v2 schema is identical. Compare the custom strategy prompt and ID with the ZIP instructions.
 10. Copy a Strategy Builder Prompt without a report, then explicitly select one saved report and copy again. Verify both prompts include the full v2 schema and ask for reusable strategy JSON. The second also includes the report and authorized current Jira content.
-11. Import a report with a custom strategy ID. Check the matching color and attribution. Remove the strategy and reload the report. Verify that the same JSON restores the association when re-imported, including under another account that imports the strategy separately.
-12. Remove the active custom strategy and verify the selector returns to the default preset. Remove one saved investigation and reload to verify the other investigations remain available.
+11. Import a report with a custom strategy ID. Check the matching color and attribution. Remove the strategy and reload the report. Verify the badge and Strategy Builder still resolve the original under the importing account. Confirm that re-import restores availability without a duplicate. A second account can resolve that ID after importing the same file separately.
+12. For a preset revision, check that new investigations carry the new ID and reports with the old ID still resolve the earlier instructions.
+13. Remove the active custom strategy and verify the selector returns to the default preset. Remove one saved investigation and reload to verify the other investigations remain available.
 
 The persistence feature adds the `storage:app` scope and the Custom Entity Store definition. After deploying to development for the first time with these changes, upgrade the existing development installation with `forge install --upgrade --environment development`.
 Inspect logs for unexpected errors.

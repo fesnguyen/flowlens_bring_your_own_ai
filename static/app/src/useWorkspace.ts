@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyCardChanges, type CardSave } from '../../../shared/card_edit';
 import { defaultResearchMethod } from '../../../shared/research_methods';
-import { emptyStrategyLibrary, strategyIdentity, type StrategyInput, type StrategyLibrary } from '../../../shared/strategy';
+import {
+  emptyStrategyLibrary, importStrategy, removeStrategy as markStrategyRemoved, strategyIdentity,
+  type StrategyInput, type StrategyLibrary,
+} from '../../../shared/strategy';
 import type { ResolverDefinitions, WorkspaceResult } from '../../../src/definitions';
 import {
   availableInvestigationName, jsonBytes, maxImportPayloadBytes, summarizeInvestigation,
@@ -71,13 +74,13 @@ function previewApi(): WorkspaceApi {
     addStrategy: async ({ strategy }) => {
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(strategyIdentity(strategy)));
       const id = 'custom:' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-      if (!library.strategies.some(item => item.id === id)) {
-        library = { strategies: [...library.strategies, { ...strategy, id }], revision: String(nextKey++) };
-      }
+      const next = importStrategy(library, { ...strategy, id });
+      if (next) library = { ...next, revision: String(nextKey++) };
       return ok(library);
     },
     removeStrategy: async ({ id }) => {
-      library = { strategies: library.strategies.filter(item => item.id !== id), revision: String(nextKey++) };
+      const next = markStrategyRemoved(library, id);
+      if (next) library = { ...next, revision: String(nextKey++) };
       return ok(library);
     },
   };

@@ -59,9 +59,9 @@ The resolver authorizes and validates card edits before persisting changes to th
 |---|---|
 | Scope | Store imported strategies per Atlassian account and Jira site. Share strategy JSON directly with colleagues who request it. |
 | Selection | Start with **Quick understanding research**. Select a newly imported strategy and return to the default when the active strategy is removed. |
-| Presets | **Quick understanding research** traces outcomes. **Root cause analysis** weighs explanations of an observed mismatch against evidence. |
-| Strategy identity | Import an immutable JSON strategy. The same normalized name and instructions produce the same ID across accounts. |
-| Report attribution | Copy the selected strategy ID into the report JSON. Resolve it against presets and the viewer’s library. |
+| Presets | **Quick understanding research** traces outcomes. **Root cause analysis** weighs explanations of an observed mismatch against evidence. A new preset revision has a new ID. Keep earlier revisions for lookup. |
+| Strategy identity | Import an immutable JSON strategy. The same normalized name and instructions produce the same ID across accounts. Removal changes availability and retains the strategy. Re-import restores its availability. |
+| Report attribution | Copy the selected strategy ID into the report JSON. Resolve it against all preset revisions and both available and removed strategies in the viewer’s private library. |
 | Builder reference | Include one explicitly selected report and current authorized Jira fields. Include its strategy when the recorded ID resolves. |
 
 ## 5. Implementation Specifications

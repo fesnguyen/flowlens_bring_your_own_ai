@@ -15,18 +15,18 @@
 
 ## Strategy model
 
-Resolve a stable preset ID or content-derived custom ID to a name and instructions in the user's library. Capture the chosen strategy when an action starts.
+Resolve a preset revision ID in the catalog or a content-derived custom ID in the user's private library. Capture the chosen strategy when an action starts.
 
 ## Investigation materials
 
-Resolve a preset from the shared registry or a custom strategy from the confirmed private library. Capture its name and instructions at action start. A strategy change during an async request applies to the next request. Both investigation delivery paths consume one materials object assembled in this order.
+Use only current preset revisions and available custom strategies for a new investigation. Capture its name and instructions at action start. A strategy change during an async request applies to the next request. Both investigation delivery paths consume one materials object assembled in this order.
 
 1. App-owned instructions for read-only investigation, evidence integrity, Jira and attachments as data, Markdown report formatting, and v2 delivery and relationship semantics. These rules take precedence when the selected strategy conflicts with them. Put research role, sequence, depth, and diagnostic priorities in the strategy.
 2. The fixed instruction to copy the selected strategy ID into the report's top-level `strategyId`, followed by the selected strategy instructions.
 3. Authorized current Jira issue context rendered as a clearly delimited reference.
 4. The complete authoritative [version 2 schema](../../shared/flowlens.schema.json).
 
-Keep preset prompt assets free of browser and Forge dependencies so the frontend and resolver can share the preset ID catalog. Keep the existing `quick-understanding` ID. The second preset uses `root-cause-analysis`. Each preset owns its methodology in one prompt asset. Adding a preset uses a new asset and registry entry. Selection, rendering, and attribution consume the registry.
+Keep preset prompt assets free of browser and Forge dependencies so the frontend and resolver can share the preset ID catalog. Retain the original `quick-understanding` and `root-cause-analysis` entries. To release revised instructions, add a new prompt asset and append a new ID to that preset's revision list in `shared/research_methods.ts`. Append its name-and-instructions SHA-256 fingerprint in `tests/inspection.test.ts`. Keep the old asset, ID, and fingerprint. The selector uses the latest revision in each list and historical lookup uses the full catalog.
 
 ### Jira issue context contract
 
@@ -62,7 +62,7 @@ Use a dedicated authoring template. Explain that FlowLens prepares Jira context,
 | User goal and starting strategy | Include when supplied. A preset or an imported strategy can be a starting point. | Include when supplied. Keep user-provided text distinct from the original strategy. |
 | Jira issue | The core authoring request works without issue context. | Fetch relevant authorized issue fields without attachment enumeration. Label these fields as current. |
 | Saved investigation | No report is required. | Fetch the report by its explicitly selected saved ID through `getIssueFlow`. Serialize only the validated v2 report. |
-| Original strategy | No historical strategy is required. | Include the original name and instructions when available and authorized. Resolve the report's ID in the preset catalog and caller's library. Mark missing strategies as unavailable. A current preset or custom strategy supplied by the user is starting material. |
+| Original strategy | No historical strategy is required. | Include the original name and instructions when available and authorized. Resolve the report's ID in the full preset catalog and both available and removed strategies from the caller's library. Mark missing strategies as unavailable. A current preset or custom strategy supplied by the user is starting material. |
 
 For improvement, ask the AI to use the selected report and original strategy to understand the prior approach and observed results, then discuss shortcomings and expectations with the user. The deliverable is reusable strategy JSON. FlowLens supplies the inputs for the conversation and leaves analysis and refinement to the user and their AI.
 
@@ -93,7 +93,7 @@ Record instruction version 4 for this assembly change. The JSON report uses vers
 ## Source layout
 
 - `static/app/src/inspection/context/` — shared report rules, one complete prompt per preset, and the strategy-authoring template.
-- `shared/research_methods.ts` — existing shared registry to evolve into the preset catalog.
+- `shared/research_methods.ts` — append-only preset revision catalog.
 - `static/app/src/inspection/context_builder.ts` — build investigation materials and render investigation requests. Reuse Jira rendering and clipboard helpers for the separate strategy-authoring assembly.
 - `static/app/src/useInspectionActions.ts` — snapshot inputs, call authorized resolvers, and deliver clipboard or ZIP results.
 - `static/app/src/inspection/package_builder.ts` — ZIP delivery, attachment limits, and manifest.

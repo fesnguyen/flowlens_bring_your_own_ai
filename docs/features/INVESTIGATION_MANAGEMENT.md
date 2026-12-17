@@ -13,9 +13,9 @@ Multiple rows can be selected or deselected independently. The center shows the 
 
 ## Strategy attribution
 
-Read the optional `strategyId` from the version 2 report on import. Import proceeds without an attribution choice. Reports with a private strategy ID show its name when the viewer has a matching strategy in their own library. Other viewers see **Custom strategy**. Earlier reports can show the saved preset label or **Unknown strategy**.
+Read the optional `strategyId` from the version 2 report on import. Import proceeds without an attribution choice. Reports with a private strategy ID show its name when the viewer has a matching strategy in their own library, including a removed one. Other viewers see **Custom strategy**. Earlier reports can show the saved preset label or **Unknown strategy**.
 
-The Strategy Builder resolves the recorded ID against the presets and the requesting user's library. The selected report and current authorized Jira context are available when the strategy is missing. Removing the strategy leaves the saved report and its ID intact. Importing the same strategy JSON restores the match. See [Data Storage](../implementation/DATA_STORAGE.md).
+The Strategy Builder resolves the recorded ID against all released preset revisions and the requesting user's private library, including removed strategies. The resolved name and ID-based color stay consistent. The selected report and current authorized Jira context are available when the strategy is missing. Strategy removal leaves the saved report and its ID intact, and the report remains editable. See [Data Storage](../implementation/DATA_STORAGE.md).
 
 ## Report lifecycle
 

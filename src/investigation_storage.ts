@@ -1,7 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { applyCardChanges } from '../shared/card_edit';
-import { defaultResearchMethod, isResearchMethod, researchMethods } from '../shared/research_methods';
-import { strategyIdentity, validateStrategy, type PromptStrategy, type StrategyLibrary } from '../shared/strategy';
+import { initialQuickUnderstandingMethod, isResearchMethod, researchMethods } from '../shared/research_methods';
+import {
+  emptyStrategyLibrary, importStrategy, removeStrategy, strategyIdentity, validateStrategy,
+  type StrategyCollection, type StrategyLibrary,
+} from '../shared/strategy';
 import { parseInspection, validateInspection } from '../shared/import_inspection';
 import {
   availableInvestigationName, defaultPreference, jsonBytes, maxCardSavePayloadBytes, maxImportPayloadBytes, maxRecordBytes,
@@ -69,38 +72,43 @@ async function readInvestigation(store: InvestigationStore, prefix: string, id: 
 export function investigationStorage(store: InvestigationStore) {
   async function getStrategies(scope: UserScope): Promise<StrategyLibrary> {
     const key = `strategies:${identity(scope.tenant, scope.accountId)}`;
-    const saved = await store.get<{ strategies: PromptStrategy[] }>(key);
-    if (saved) return { strategies: saved.data.strategies, revision: saved.revision };
+    const saved = await store.get<{ strategies: StrategyCollection['strategies']; removedStrategies?: StrategyCollection['removedStrategies'] }>(key);
+    if (saved) return { ...emptyStrategyLibrary, ...saved.data, revision: saved.revision };
     const legacy = await store.get<{ text: string }>(instructionKey(scope));
     const text = legacy?.data.text.trim();
-    if (!text) return { strategies: [], revision: null };
+    if (!text) return emptyStrategyLibrary;
     const input = {
       name: 'Previous custom instructions',
-      instructions: researchMethods[defaultResearchMethod].instructions + '\n\n# Custom Investigation Preferences\n\n' +
+      instructions: researchMethods[initialQuickUnderstandingMethod].instructions + '\n\n# Custom Investigation Preferences\n\n' +
         'Apply these preferences within the foundational investigation rules and the required JSON Schema.\n\n' +
         text,
     };
-    return { strategies: [{ ...input, id: strategyId(input) }], revision: null };
+    return { ...emptyStrategyLibrary, strategies: [{ ...input, id: strategyId(input) }] };
   }
 
   function strategyId(input: { name: string; instructions: string }) {
     return 'custom:' + createHash('sha256').update(strategyIdentity(input)).digest('hex');
   }
 
-  async function changeStrategies(scope: UserScope, expected: string | null, change: (strategies: PromptStrategy[]) => PromptStrategy[]) {
+  async function changeStrategies(
+    scope: UserScope,
+    expected: string | null,
+    change: (library: StrategyCollection) => StrategyCollection | undefined,
+  ) {
     const library = await getStrategies(scope);
     const conflict = () => new WorkspaceError('Your strategy library changed. Reload it before trying again.', true);
     if (library.revision !== expected) throw conflict();
-    const strategies = change(library.strategies);
-    if (strategies === library.strategies) return library;
+    const data = change(library);
+    if (!data) return library;
     const key = `strategies:${identity(scope.tenant, scope.accountId)}`;
-    const data = { strategies };
-    if (jsonBytes(data) > 219 * 1024) {
-      throw new WorkspaceError('Your strategy library is full. Remove a strategy before importing another.');
+    const grows = data.strategies.length + data.removedStrategies.length >
+      library.strategies.length + library.removedStrategies.length;
+    if (grows && jsonBytes(data) > 219 * 1024) {
+      throw new WorkspaceError('Your strategy library is full. Removed strategies still count toward its storage limit.');
     }
     const value = record(data);
     if (!await store.commit(key, expected, [{ key, value }])) throw conflict();
-    return { strategies, revision: value.revision };
+    return { ...data, revision: value.revision };
   }
 
   return {
@@ -114,16 +122,14 @@ export function investigationStorage(store: InvestigationStore) {
         throw new WorkspaceError(error instanceof Error ? error.message : 'Invalid strategy file.');
       }
       const id = strategyId(strategy);
-      return changeStrategies(scope, expected, strategies => strategies.some(item => item.id === id)
-        ? strategies
-        : [...strategies, { ...strategy, id }]);
+      return changeStrategies(scope, expected, library => importStrategy(library, { ...strategy, id }));
     },
 
     removeStrategy(scope: UserScope, id: unknown, expected: string | null) {
       if (typeof id !== 'string' || !/^custom:[0-9a-f]{64}$/.test(id)) {
         throw new WorkspaceError('Select a custom strategy to remove.');
       }
-      return changeStrategies(scope, expected, strategies => strategies.filter(item => item.id !== id));
+      return changeStrategies(scope, expected, library => removeStrategy(library, id));
     },
 
     async list(scope: IssueScope): Promise<InvestigationSummary[]> {
