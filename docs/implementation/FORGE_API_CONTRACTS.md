@@ -12,21 +12,24 @@
 |---|---|---|
 | `getInspectionIssue` | `{ includeAttachments }` | Authorized issue fields and optional attachment metadata. |
 | `getInspectionAttachment` | `{ attachmentId }` | Permitted base64 bytes after verifying membership. |
-| `listIssueFlows` | None | `{ issueKey, flows }` with ordered summaries containing `id`, `name`, and optional `method` and `importedAt`. |
-| `getIssueFlow` | `{ id }` | Validated `{ id, report, revision }` and optional import metadata. |
-| `importIssueAnalysis` | `{ text, method }` | `{ flows, saved }`, including the new saved report and revision. |
+| `listIssueFlows` | None | `{ issueKey, flows }` with ordered summaries containing `id`, `name` and optional `strategyId` and `importedAt`. |
+| `getIssueFlow` | `{ id }` | Validated `{ id, report, revision }` with optional `strategyId` and `importedAt`. |
+| `importIssueAnalysis` | `{ text }` | `{ flows, saved }`, including the new saved report and revision. |
 | `deleteIssueFlow` | `{ id }` | Updated summaries following confirmed removal. |
 | `saveInvestigationCard` | `{ id, nodeId, revision, changes }` | Confirmed updated record and new revision. |
-| `getCustomInstruction` | None | Private saved text and revision or the empty default. |
-| `saveCustomInstruction` | `{ text, revision }` | Saved text and new revision. Empty text resets the instruction. |
+| `getStrategies` | None | `{ strategies, removedStrategies, revision }` for the current account and site. A null revision represents an absent library record. |
+| `addStrategy` | `{ strategy: { name, instructions }, revision }` | Updated library. The server derives the stable ID from the validated contents and makes a matching removed entry available again. |
+| `removeStrategy` | `{ id, revision }` | Updated library with the strategy moved to `removedStrategies` and a new revision. |
 
 `CardSave` and `CardChanges` in `shared/card_edit.ts` define the allowed save fields. Optional scalar text can be cleared with `null`. The optional `blocks` payload supplies the desired list of blocks. Existing blocks are referenced by their index in the expected revision, and new blocks omit the index. Validate and apply changes server-side, then validate the full report before persisting it.
+
+Resolve strategy ownership from trusted Forge context. Only the caller's library can be read or mutated. The Strategy Builder uses `getIssueFlow` for the explicitly selected report and `getInspectionIssue` for current issue content. It looks up the report's optional `strategyId` in all released preset revisions and both lists in the caller's private library.
 
 Workspace calls return `{ ok: true, value }` or `{ ok: false, message }`. A save failure requiring a refresh includes `reload: true`. The server obtains Jira scope from trusted context and validates request IDs and inputs. See [Data Storage](DATA_STORAGE.md) for write guards and limits.
 
 ## Acceptance criteria
 
 - An authorized list and detail load expose consistent sidebar metadata. A caller from a different issue or without current issue access cannot read or mutate the record.
-- Imports accept the method as app data. The saved report remains valid v2 JSON.
+- Shared report metadata exposes the optional strategy ID. The report validates as v2 JSON.
 - Save returns only after persistence confirms it. Stale or invalid changes fail without losing the current saved report. The UI can distinguish when a reload is needed before retry.
-- Existing Jira retrieval, attachment, and preference behavior remains available.
+- Jira retrieval and attachment access retain their existing authorization. Strategy mutations use trusted ownership and revision checks.

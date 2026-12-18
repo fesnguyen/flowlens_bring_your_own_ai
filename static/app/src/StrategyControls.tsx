@@ -1,0 +1,172 @@
+import { useRef, useState } from 'react';
+import { Copy, Download, Upload, X } from 'lucide-react';
+import { isResearchMethod } from '../../../shared/research_methods';
+import {
+  maxStrategyFileBytes, parseStrategy, type PromptStrategy, type StrategyInput, type StrategyLibrary,
+} from '../../../shared/strategy';
+import type { InvestigationSummary } from '../../../shared/workspace';
+
+export const importDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+export function StrategyLabel({ id, strategies }: { id?: string; strategies: PromptStrategy[] }) {
+  const name = strategies.find(strategy => strategy.id === id)?.name ??
+    (id?.startsWith('custom:') ? 'Custom strategy' : 'Unknown strategy');
+  let hash = 0;
+  for (const character of id ?? '') hash = (Math.imul(hash, 31) + character.charCodeAt(0)) | 0;
+  const hue = (hash >>> 0) % 360;
+  return <span className="strategy-label" style={id ? {
+    backgroundColor: `hsl(${hue} 55% 91%)`, color: `hsl(${hue} 44% 25%)`,
+  } : undefined}>{name}</span>;
+}
+
+function downloadStrategy(strategy: PromptStrategy) {
+  const { name, instructions } = strategy;
+  const file = new Blob([JSON.stringify({ name, instructions }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'flowlens-strategy.json';
+  document.body.append(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  }
+}
+
+export function StrategyLibraryPanel({ all, library, loading, loadError, onReload, onAdd, onRemove, onClose }: {
+  all: PromptStrategy[];
+  library?: StrategyLibrary;
+  loading: boolean;
+  loadError?: string;
+  onReload: () => Promise<void>;
+  onAdd: (strategy: StrategyInput) => Promise<void>;
+  onRemove: (id: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const lock = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ error?: boolean; text: string }>();
+  const [viewId, setViewId] = useState<string>();
+  const viewed = all.find(item => item.id === viewId);
+
+  async function change(operation: () => Promise<void>, success: string) {
+    if (lock.current) return;
+    lock.current = true;
+    setSaving(true);
+    setMessage(undefined);
+    try {
+      await operation();
+      setMessage({ text: success });
+    } catch (error) {
+      setMessage({ error: true, text: error instanceof Error ? error.message : 'Could not update your strategy library.' });
+    } finally {
+      lock.current = false;
+      setSaving(false);
+    }
+  }
+
+  return <section className="instruction-panel strategy-panel" aria-label="Manage strategies">
+    <div className="panel-heading">
+      <h2>Manage strategies</h2>
+      <button type="button" className="button icon-button button-quiet" disabled={saving} aria-label="Close strategies"
+        onClick={onClose}><X size={16} aria-hidden="true" /></button>
+    </div>
+    <button type="button" className="button button-primary" disabled={!library || loading || saving}
+      onClick={() => input.current?.click()}><Upload size={15} aria-hidden="true" /> Import strategy JSON</button>
+    <input ref={input} type="file" accept=".json,application/json" hidden aria-label="Import strategy JSON file" onChange={event => {
+      const file = event.currentTarget.files?.[0];
+      event.currentTarget.value = '';
+      if (!file) return;
+      void change(async () => {
+        if (file.size > maxStrategyFileBytes) throw new Error('The strategy file exceeds 300 KB.');
+        await onAdd(parseStrategy(await file.text()));
+      }, 'Strategy available in your library.');
+    }} />
+    {loading && <p role="status">Loading strategies…</p>}
+    {(loadError || message?.error) && <div>
+      <p className="error-text" role="alert">{loadError ?? message?.text}</p>
+      <button type="button" className="button button-quiet" disabled={loading || saving} onClick={() => {
+        setMessage(undefined);
+        void onReload();
+      }}>Reload strategies</button>
+    </div>}
+    {message && !message.error && <p role="status">{message.text}</p>}
+    <ul className="strategy-list">
+      {all.map(strategy => {
+        const removed = library?.removedStrategies.some(item => item.id === strategy.id);
+        return <li key={strategy.id}>
+          <button type="button" className="button button-quiet" aria-expanded={viewed?.id === strategy.id}
+            onClick={() => setViewId(viewed?.id === strategy.id ? undefined : strategy.id)}>
+            <StrategyLabel id={strategy.id} strategies={all} />
+            {removed && <small>Removed</small>}
+          </button>
+          {viewed?.id === strategy.id && <div className="strategy-details">
+            <textarea readOnly rows={7} aria-label={strategy.name + ' instructions'} value={strategy.instructions} />
+            {!isResearchMethod(strategy.id) && <div className="instruction-actions">
+              <button type="button" className="button" onClick={() => downloadStrategy(strategy)}>
+                <Download size={15} aria-hidden="true" /> Download JSON
+              </button>
+              {!removed && <button type="button" className="button button-danger" disabled={saving || loading} onClick={() => {
+                if (window.confirm('Remove ' + strategy.name + ' from your strategy selector?')) {
+                  void change(() => onRemove(strategy.id), 'Strategy removed.');
+                }
+              }}>Remove</button>}
+            </div>}
+          </div>}
+        </li>;
+      })}
+    </ul>
+  </section>;
+}
+
+export function StrategyBuilderPanel({ flows, strategies, history, busy, preview, onClose, onCopy }: {
+  flows: InvestigationSummary[];
+  strategies: PromptStrategy[];
+  history: PromptStrategy[];
+  busy: boolean;
+  preview: boolean;
+  onClose: () => void;
+  onCopy: (goal: string, starting?: PromptStrategy, reportId?: string) => void;
+}) {
+  const [goal, setGoal] = useState('');
+  const [startingId, setStartingId] = useState('');
+  const [reportId, setReportId] = useState('');
+  const report = flows.find(flow => flow.id === reportId);
+  const original = history.find(strategy => strategy.id === report?.strategyId);
+
+  return <section className="instruction-panel strategy-panel" aria-label="Strategy builder">
+    <div className="panel-heading">
+      <h2>Strategy builder</h2>
+      <button type="button" className="button icon-button button-quiet" disabled={busy} aria-label="Close strategy builder"
+        onClick={onClose}><X size={16} aria-hidden="true" /></button>
+    </div>
+    <form onSubmit={event => {
+      event.preventDefault();
+      onCopy(goal, strategies.find(strategy => strategy.id === startingId), report?.id);
+    }}>
+      <label htmlFor="strategy-goal">Goal (optional)</label>
+      <textarea id="strategy-goal" rows={3} maxLength={4000} value={goal} onChange={event => setGoal(event.currentTarget.value)} />
+      <label htmlFor="strategy-starting">Starting strategy (optional)</label>
+      <select id="strategy-starting" value={strategies.some(strategy => strategy.id === startingId) ? startingId : ''}
+        onChange={event => setStartingId(event.currentTarget.value)}>
+        <option value="">None</option>
+        {strategies.map(strategy => <option key={strategy.id} value={strategy.id}>{strategy.name}</option>)}
+      </select>
+      <label htmlFor="strategy-report">Reference report (optional)</label>
+      <select id="strategy-report" value={report?.id ?? ''} disabled={preview} onChange={event => setReportId(event.currentTarget.value)}>
+        <option value="">None</option>
+        {flows.map(flow => <option key={flow.id} value={flow.id}>
+          {flow.name}{flow.importedAt && Number.isFinite(Date.parse(flow.importedAt)) ? ' · ' + importDate.format(new Date(flow.importedAt)) : ''}
+        </option>)}
+      </select>
+      {report && <p role="status">{original ? <>Original strategy <StrategyLabel id={original.id} strategies={history} /></> :
+        'Original strategy unavailable. You can continue with the report or add a starting strategy.'}</p>}
+      <button type="submit" className="button button-primary" disabled={busy}>
+        <Copy size={15} aria-hidden="true" /> {busy ? 'Preparing…' : 'Copy Strategy Builder Prompt'}
+      </button>
+    </form>
+  </section>;
+}

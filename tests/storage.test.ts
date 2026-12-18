@@ -56,7 +56,7 @@ test('a saved report reloads as a single investigation by stable Jira issue ID',
   const renamedIssue = { ...issue, issueKey: 'NEW-1' };
   const reports = await reopened.list(renamedIssue);
   assert.deepEqual(reports, [{
-    id: imported.saved.id, name: 'Audio', method: defaultResearchMethod, importedAt: imported.saved.importedAt,
+    id: imported.saved.id, name: 'Audio', method: undefined, importedAt: imported.saved.importedAt,
   }]);
   assert.ok(imported.saved.importedAt && Number.isFinite(Date.parse(imported.saved.importedAt)));
   const saved = await reopened.get(renamedIssue, reports[0].id);
@@ -298,4 +298,45 @@ test('a save cannot resurrect a deleted report and a racing removal cannot erase
       assert.deepEqual(await service.list(issue), []);
     }
   }
+});
+
+test('strategy JSON stays private, re-imports with the same ID and leaves shared reports intact after removal', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const other = { ...user, accountId: 'account-2' };
+  const input = { name: 'Review deployment', instructions: 'Trace the release sequence.' };
+  const library = await service.addStrategy(user, input, null);
+  const strategy = library.strategies[0];
+  assert.match(strategy.id, /^custom:[0-9a-f]{64}$/);
+  assert.deepEqual((await service.getStrategies(other)).strategies, []);
+  await assert.rejects(service.removeStrategy(user, strategy.id, null), /library changed/);
+  const imported = await service.import(issue, JSON.stringify({ ...analysis(), strategyId: strategy.id }), defaultResearchMethod);
+  assert.equal(imported.saved.method, undefined);
+  assert.equal(imported.flows[0].strategyId, strategy.id);
+  assert.ok(!JSON.stringify(imported).includes(input.instructions));
+  const removed = await service.removeStrategy(user, strategy.id, library.revision);
+  assert.deepEqual(removed.strategies, []);
+  assert.deepEqual(removed.removedStrategies, [strategy]);
+  assert.deepEqual(await investigationStorage(store).getStrategies(user), removed);
+  assert.deepEqual((await service.getStrategies(other)).removedStrategies, []);
+  await assert.rejects(service.addStrategy(user, input, library.revision), /library changed/);
+  assert.deepEqual(await service.get(issue, imported.saved.id), imported.saved);
+  assert.deepEqual(await service.list(issue), imported.flows);
+  const restored = await service.addStrategy(user, input, removed.revision);
+  assert.deepEqual(restored.strategies, [strategy]);
+  assert.deepEqual(restored.removedStrategies, []);
+  assert.deepEqual(await service.addStrategy(user, input, restored.revision), restored);
+  const colleague = await service.addStrategy(other, input, null);
+  assert.deepEqual(colleague.strategies, [strategy]);
+});
+
+test('removing the projected legacy strategy retains its original instructions for lookup', async () => {
+  const service = investigationStorage(new TransactionStore());
+  await service.saveInstruction(user, 'Focus on retries.', null);
+  const library = await service.getStrategies(user);
+  assert.match(library.strategies[0].instructions, /Focus on retries/);
+  await service.removeStrategy(user, library.strategies[0].id, library.revision);
+  const next = await service.getStrategies(user);
+  assert.deepEqual(next.strategies, []);
+  assert.deepEqual(next.removedStrategies, library.strategies);
 });

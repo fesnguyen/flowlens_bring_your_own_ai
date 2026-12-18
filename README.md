@@ -1,10 +1,10 @@
-# FlowLens — Bring Your Own AI
+# FlowLens — Bring Your Own AI. Bring Your Own Strategy.
 
 FlowLens is an output-centered technical investigation workspace for Jira. It helps developers bring their own AI to research domain knowledge, inspect source code and organize evidence around the outputs that matter to an issue. Jira Cloud is the initial integration, built with Atlassian Forge for Codegeist 2026.
 
 Start with the [Project Overview](docs/PROJECT_OVERVIEW.md) and [Features Overview](docs/features/FEATURES_OVERVIEW.md). The [Forge Architecture](docs/FORGE_ARCHITECTURE.md) links to implementation specifications, and the [Development Guide](docs/DEVELOPMENT.md) covers setup and smoke testing.
 
-FlowLens supplies the version 2 investigation contract through Copy Prompt or Export Package. It saves each imported report to its Jira issue. The [Investigation Explorer specification](docs/features/INVESTIGATION_VISUALIZATION.md) describes the multi-investigation view and editable cards. Custom instructions remain private to the user and site. Saved report JSON export is planned.
+Choose a preset or import JSON for your own [prompting strategy](docs/features/INVESTIGATION_CONTEXT.md). Use **Copy Strategy Builder Prompt** to collaborate with your AI on a strategy. **Copy Investigation Prompt** and **Export Package** supply the version 2 investigation contract. It saves each imported report to its Jira issue. The [Investigation Explorer specification](docs/features/INVESTIGATION_VISUALIZATION.md) describes the multi-investigation view and editable cards. Custom strategies are read-only and private to the user and site. Removed strategies and earlier preset revisions remain available to historical report lookup. Reports carry a strategy ID so a colleague can resolve it after importing the same strategy JSON. Saved report JSON export is planned.
 
 ## Environment
 
@@ -63,7 +63,7 @@ forge install --environment development --product jira --site YOUR-SITE.atlassia
 
 Replace `YOUR-SITE.atlassian.net` with your Jira Cloud development site. Use `forge install --upgrade --environment development --product jira --site YOUR-SITE.atlassian.net` for an existing installation when scopes or installation permissions change.
 
-Open a Jira issue and select **FlowLens** in its Apps menu. Verify the issue key, try **Copy Inspection Prompt**, and import and reload an investigation report. See the [development smoke test](docs/DEVELOPMENT.md#end-to-end-smoke-test) for the full check.
+Open a Jira issue and select **FlowLens** in its Apps menu. Verify the issue key, try **Copy Investigation Prompt**, and import and reload an investigation report. See the [development smoke test](docs/DEVELOPMENT.md#end-to-end-smoke-test) for the full check.
 
 ## Local development
 

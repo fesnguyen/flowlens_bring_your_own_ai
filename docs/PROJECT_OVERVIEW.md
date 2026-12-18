@@ -1,6 +1,6 @@
 # FlowLens — Project Overview
 
-**Bring Your Own AI — Understand before you change.**
+**Bring Your Own AI. Bring Your Own Strategy.**
 
 ## 1. Product Vision
 
@@ -9,6 +9,8 @@ FlowLens is an AI-assisted technical investigation workspace integrated into Jir
 Rather than relying on AI to identify the correct solution, FlowLens leverages AI's ability to research, learn, inspect, and analyze information to accelerate human understanding and engineering decisions.
 
 **The AI is the researcher. The developer is the decision-maker.**
+
+FlowLens provides Jira context, defines and validates the version 2 report contract, and helps developers explore, edit, and save investigations. It also manages reusable prompting strategies. Developers choose the methodology by selecting a preset or authoring their own, with help from their preferred AI if they choose.
 
 ## 2. Problem Statement
 
@@ -26,48 +28,9 @@ Furthermore, AI cannot always correctly identify the root cause of an issue.
 
 FlowLens addresses this gap by making the investigation itself a valuable, structured, and reusable deliverable.
 
-## 3. Technical Investigation Researcher
+## 3. Prompting Strategies
 
-FlowLens offers selectable research methods for the developer's preferred AI. **Quick understanding research** is the initial and default method. It asks the AI to act as a Technical Investigation Researcher for a Jira issue.
-
-The researcher is responsible for acquiring and organizing the knowledge a developer would otherwise need to investigate manually.
-
-### 3.1. Issue Understanding
-
-- Understand the reported problem, requirements, and expected behavior.
-- Identify one or multiple target outputs relevant to the issue.
-- Identify missing information, assumptions, and uncertainties.
-
-### 3.2. Domain Knowledge Research
-
-- Research relevant technologies, frameworks, libraries, and platform behavior.
-- Identify technical specifications, constraints, mechanisms, and important considerations.
-- Prefer authoritative documentation and reliable technical sources.
-- Collect knowledge that helps developers understand and verify the implementation.
-
-Domain research must remain relevant to the target outcomes rather than becoming a general technical tutorial.
-
-### 3.3. Source Code Investigation
-
-- Locate the source code responsible for producing the target outputs.
-- Identify relevant files, classes, functions, configurations, and conditions.
-- Understand their responsibilities, execution scenarios, and relationships.
-- Explain how each relevant component influences the target outputs.
-
-The investigation scope is determined by relevance to the issue, not by repository size or an arbitrary number of files.
-
-### 3.4. Technical Analysis
-
-- Compare actual implementation with expected behavior and relevant domain knowledge.
-- Identify suspicious behavior, inconsistencies, and potential problems.
-- Explain possible consequences of changing relevant components.
-- Distinguish verified findings from assumptions and preliminary hypotheses.
-
-### 3.5. Knowledge Delivery
-
-Organize the acquired knowledge, source code findings, relationships, and preliminary diagnostics into a structured investigation report that developers can easily navigate and verify.
-
-Identifying the root cause is desirable but is not a requirement for a successful investigation.
+Developer-maintained presets provide ready-to-use methodologies. Custom strategies let developers control the investigation goals, rules, and priorities. Developers import strategy JSON into a private library or use **Copy Strategy Builder Prompt** to author that JSON with their preferred AI. A saved report can give that conversation a concrete example to improve.
 
 ## 4. Investigation Explorer
 
@@ -164,7 +127,7 @@ The sidebar lets developers select several saved investigations at once. Each re
 
 ## 5. Preliminary Diagnostics
 
-FlowLens encourages AI to identify potential problems discovered during research and source code investigation.
+Strategies can ask the AI to surface preliminary diagnostics. Reports can record these findings when they help explain the issue.
 
 Preliminary diagnostics may include:
 
@@ -184,30 +147,28 @@ Recommendations and proposed solutions are optional and must not overshadow the 
 
 ## 6. User Workflow
 
-1. A developer opens a Jira issue.
-2. The developer selects a research method. FlowLens assembles its instructions with shared rules, custom instructions, Jira context, and the version 2 output contract.
-3. The developer provides these materials to their preferred AI.
-4. The AI identifies target outcomes and researches relevant domain knowledge.
-5. The AI investigates the source code and identifies influencing components.
-6. The AI analyzes relationships, evidence, and potential problems.
-7. The AI delivers a structured investigation report.
-8. The developer imports the report into FlowLens.
-9. FlowLens validates and saves the import as an independent investigation within Jira.
-10. The developer opens saved investigations in the Explorer, verifies findings, and updates card text as their understanding improves.
+1. Select a preset or import and select a strategy in FlowLens.
+2. Use **Copy Investigation Prompt** to prepare the strategy, Jira context, and version 2 output contract. Use **Export Package** when Jira attachments are needed.
+3. Run the investigation with the developer's preferred AI.
+4. Import the report and explore its findings in FlowLens.
+5. Identify what the strategy could do better.
+6. Use **Copy Strategy Builder Prompt** with the saved investigation as a reference.
+7. Discuss the results and refine the strategy with the developer's AI.
+8. Import and reuse the improved strategy JSON.
 
-FlowLens does not directly perform AI research or modify the source code.
+The developer decides when and how to refine a strategy.
 
 ## 7. Core Product Principles
 
 | Principle | Meaning |
 |---|---|
-| Research First | Prioritize acquiring relevant knowledge and understanding before proposing solutions. |
 | Output-Centered | Organize investigations around the outcomes that matter to the issue. |
-| Knowledge-Enriched | Include relevant technical knowledge beyond the source repository. |
+| Knowledge-Enriched | Give relevant technical knowledge a place in the report. |
 | Evidence-Driven | Distinguish verified facts, interpretations, and hypotheses. |
 | Relevance-Driven | Include information because it contributes to understanding the issue. |
 | Human-Controlled | Developers retain responsibility for verification and engineering decisions. |
 | Bring Your Own AI | Developers choose their preferred AI and source code access environment. |
+| Bring Your Own Strategy | Developers choose and author reusable investigation methods for one shared report format. |
 | Jira-Native | Investigation knowledge remains connected to the original Jira issue. |
 
 ## 8. Definition of Success

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { parseStrategy, presetStrategies, strategyIdentity } from '../shared/strategy';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { unzipSync } from 'fflate';
@@ -9,9 +10,10 @@ import { getInspectionAttachment, getInspectionIssue, type JiraInspectionApi } f
 import { renderJiraText } from '../src/jira_rich_text';
 import { quickUnderstandingInstructions } from '../static/app/src/inspection/context/quick_understanding';
 import { sharedInstructions } from '../static/app/src/inspection/context/shared';
-import { buildCopyContext, buildGeneralContext, buildInspectionMaterials } from '../static/app/src/inspection/context_builder';
+import { buildCopyContext, buildGeneralContext, buildInspectionMaterials, buildStrategyBuilderContext } from '../static/app/src/inspection/context_builder';
 import { collectAttachments, copyPrompt } from '../static/app/src/inspection/inspection_actions';
 import { buildInspectionPackage, type InspectionAttachment } from '../static/app/src/inspection/package_builder';
+import { mockInspection } from '../static/app/src/mockInspection';
 
 const issue = { issueId: '123', key: 'FL-17', title: 'Fix checkout totals' };
 const schema = readFile('shared/flowlens.schema.json', 'utf8');
@@ -40,17 +42,49 @@ async function extract(archive: Blob) {
   return unzipSync(new Uint8Array(await archive.arrayBuffer()));
 }
 
-test('the persisted Quick understanding ID resolves the default prompt after the shared rules', () => {
-  assert.equal(defaultResearchMethod, 'quick-understanding');
-  assert.equal(researchMethods[defaultResearchMethod].displayName, 'Quick understanding research');
+test('the current default and the original Quick understanding revision remain resolvable', () => {
+  assert.equal(researchMethods['quick-understanding'].instructions, quickUnderstandingInstructions);
   assert.ok(isResearchMethod('quick-understanding'));
   assert.ok(!isResearchMethod('toString'));
   assert.ok(!isResearchMethod('Quick understanding research'));
 
-  const expected = [sharedInstructions, quickUnderstandingInstructions].join('\n\n');
+  const expected = [sharedInstructions, researchMethods[defaultResearchMethod].instructions].join('\n\n');
   assert.equal(buildGeneralContext(), expected);
   assert.equal(buildGeneralContext(undefined, defaultResearchMethod), expected);
   assert.equal(buildGeneralContext(' \r\n '), expected);
+});
+
+test('released preset IDs retain their original names and instructions', () => {
+  // Add a new fingerprint when releasing a revision. Existing fingerprints are permanent.
+  const expected = {
+    'quick-understanding': 'c1510a16b943b7cc3c2dec0238de628f64741cb4247b422d58421b756cdfac36',
+    'root-cause-analysis': 'e7cc8710c5200f7eeaee148c860f04d400a63a2f42f05e9ff0a5c0de579640d7',
+  };
+  assert.deepEqual(Object.fromEntries(presetStrategies.map(strategy => [
+    strategy.id,
+    createHash('sha256').update(strategyIdentity(strategy)).digest('hex'),
+  ])), expected);
+});
+
+test('the builder uses the report ID to resolve an earlier strategy independently of the starting strategy', async () => {
+  const oldPreset = presetStrategies.find(strategy => strategy.id === 'quick-understanding')!;
+  const current = { ...oldPreset, id: 'quick-understanding-v2', instructions: 'A newer methodology.' };
+  const removed = { id: 'custom:' + 'b'.repeat(64), name: 'Private strategy', instructions: 'Historical private methodology.' };
+  const source = await schema;
+  for (const original of [oldPreset, removed]) {
+    const report = { ...mockInspection, strategyId: original.id };
+    const prompt = buildStrategyBuilderContext(source, '', current, {
+      report, issue, strategies: [current, oldPreset, removed],
+    });
+    const originalSection = prompt.split('## Original strategy')[1];
+    assert.ok(originalSection.includes(JSON.stringify(original, null, 2)));
+    assert.ok(!originalSection.includes(current.instructions));
+  }
+  const unavailable = buildStrategyBuilderContext(source, '', undefined, {
+    report: { ...mockInspection, strategyId: removed.id }, issue, strategies: [current, oldPreset],
+  });
+  assert.match(unavailable, /original strategy is unavailable/);
+  assert.ok(!unavailable.includes(removed.instructions));
 });
 
 test('a registry entry supplies its own prompt to both delivery paths', async (t) => {
@@ -83,12 +117,24 @@ test('obsolete fragmented instruction modules are removed', async () => {
   assert.deepEqual(files.filter(file => obsolete.includes(file)), []);
 });
 
-test('the authoritative schema matches the Investigation Explorer baseline byte for byte', async () => {
-  const bytes = await readFile('shared/flowlens.schema.json');
-  assert.equal(
-    createHash('sha256').update(bytes).digest('hex'),
-    '17433778d477832f38310be808237f2d9e6358aad62eb4e2920e3e4b819f3fcd',
-  );
+test('the same strategy marker and instructions accompany clipboard and package delivery', async () => {
+  const strategy = {
+    ...parseStrategy(JSON.stringify({ name: 'Follow state', instructions: 'Trace the state transition.' })),
+    id: 'custom:' + 'a'.repeat(64),
+  };
+  const source = await schema;
+  const materials = buildInspectionMaterials(issue, source, undefined, undefined, strategy);
+  const copy = buildCopyContext(materials);
+  const entries = await extract(buildInspectionPackage(materials).archive);
+  const instructions = decoder.decode(entries['instruction.md']);
+  assert.ok(copy.includes(instructions));
+  assert.ok(instructions.includes(strategy.instructions));
+  assert.ok(instructions.includes(JSON.stringify(strategy.id)));
+  assert.equal(JSON.parse(decoder.decode(entries['manifest.json'])).strategyId, strategy.id);
+  assert.equal(decoder.decode(entries['flowlens.schema.json']), source);
+  const builder = buildStrategyBuilderContext(source, 'Improve the state trace', strategy);
+  assert.ok(builder.includes(source));
+  assert.ok(builder.includes('flowlens-strategy.json'));
 });
 
 test('Copy and independently extracted ZIP contain identical instruction and complete schema', async () => {

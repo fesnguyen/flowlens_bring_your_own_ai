@@ -15,6 +15,12 @@
     "version": {
       "const": 2
     },
+    "strategyId": {
+      "description": "Opaque prompting strategy identifier supplied by FlowLens. Copy it exactly when provided.",
+      "type": "string",
+      "pattern": "^(?:[a-z][a-z0-9]*(?:-[a-z0-9]+){0,15}|custom:[0-9a-f]{64})$",
+      "maxLength": 80
+    },
     "issue": {
       "type": "object",
       "additionalProperties": false,

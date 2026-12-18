@@ -45,6 +45,7 @@ export type InvestigationRelationship = {
 
 export type Investigation = {
   version: 2;
+  strategyId?: string;
   issue: { key: string };
   investigation: { name: string; summary: string; repository?: string; revision?: string };
   nodes: InvestigationNode[];

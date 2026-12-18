@@ -2,25 +2,35 @@
 
 **Authority:** Level 5 — Implementation Specification
 
-**Parent:** [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md)
+**Parents:** [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md), [Investigation Context](../features/INVESTIGATION_CONTEXT.md)
 
 **Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
-## Existing storage
+## Storage model
 
-`src/investigation_storage.ts` owns the ordered issue directory, saved reports and custom instructions. `src/forge_storage.ts` adapts the `investigation-record` entity to a revision-checked Forge transaction. Forge isolates data by installation and environment. Issue keys in storage are scoped by trusted cloud ID and stable Jira issue ID. Preferences use cloud ID and Atlassian account ID.
+`src/investigation_storage.ts` owns the ordered issue directory and saved reports, and provides the legacy preference read path. `src/forge_storage.ts` adapts the `investigation-record` entity to a revision-checked Forge transaction. Forge isolates data by installation and environment. Issue keys in storage are scoped by trusted cloud ID and stable Jira issue ID. The strategy library uses trusted cloud ID and Atlassian account ID.
 
 | Record | Contents |
 |---|---|
-| Issue directory | Ordered saved IDs, report names, method IDs, and import timestamps. |
-| Saved investigation | Stable UUID, one validated version 2 report, and its method ID and import timestamp. The resolver exposes the enclosing record revision as an opaque save token. |
-| Custom instruction | Private preference with an empty default. |
+| Issue directory | Ordered saved IDs, report names, strategy attribution, and import timestamps. |
+| Saved investigation | Stable UUID, one validated version 2 report, and its strategy attribution and import timestamp. The resolver exposes the enclosing record revision as an opaque save token. |
+| Strategy library | Private record containing separate lists of available and removed custom strategies and the library revision. Each strategy contains a stable ID, name, and instructions. |
 
-The existing `revision` and `data` fields hold the record envelope. Import assigns the ISO timestamp on the server and stores matching summary and detail metadata. The UI formats the date in the browser's locale and time zone. Older valid records remain readable and editable without backfill. The sidebar shows unknown method or import date where applicable.
+The existing `revision` and `data` fields hold the record envelope. Import assigns the ISO timestamp on the server and stores matching summary and detail metadata. The UI formats the date in the browser's locale and time zone. Older valid records remain readable and editable without backfill. The sidebar shows unknown attribution or import date where applicable.
 
 Retrieval validates the report using the existing contract. Preserve existing incompatibility handling for invalid stored reports, including retaining their records and refusing removal. An older record missing app metadata is compatible if its report is valid.
 
-## Edit and concurrency
+## Private strategy library
+
+Store the library under an account-scoped key in the existing `investigation-record` entity. Preset revisions come from the append-only catalog in code. Validate the file's two fields, trim the name, and preserve the instructions. SHA-256 of the UTF-8 JSON array `[name, instructions]` forms the ID after the `custom:` prefix. Re-importing a removed strategy moves its existing entry back to the available list. Re-importing an available strategy is idempotent. A modified file has a new ID.
+
+Read the previous single-instruction preference when the library record is absent. If it has text, expose **Previous custom instructions**, combining the original Quick understanding preset revision with the saved text. The first successful mutation materializes the library. Existing libraries without a removed list load with an empty removed list.
+
+Check the expected library revision for each mutation. Reject stale or invalid writes and provide a reload path. Removal moves the strategy to the requesting account's removed list in the same guarded write. Its ID, name, and instructions stay intact. The UI derives its badge color from the same ID. Strategy writes operate independently of issue directories and reports.
+
+Index the report's optional `strategyId` on the directory entry and report envelope. The report retains the exact strategy ID through card edits and strategy removal. Old records can display a preset label from `method`. A legacy label alone does not establish the instructions originally used. Shared report records carry the ID. The private library owns custom names and instruction bodies, and the Builder uses current authorized Jira content.
+
+## Report edits and concurrency
 
 On save, check authorized issue scope and the expected report revision, apply the permitted card text changes, and validate the resulting full report before committing. Preserve metadata and report/node identity. Store the new report and revision atomically. The revision is a concurrency token for the current snapshot.
 
@@ -30,15 +40,18 @@ A known directory conflict can retry up to four total attempts. Save rechecks th
 
 | Limit | Behavior |
 |---|---|
-| 450,000 bytes serialized import or save request | Check the full payload including method or revision before report validation. |
+| 450,000 bytes serialized import or save request | Check the full payload including the report text or card revision before report validation. |
 | 220 KiB per stored record, including the issue directory | Measure the full record with metadata and revision. Reject oversized imports and edits before commit. |
-| 32 KiB UTF-8 custom instruction | Reject the save and retain the draft. |
+| 48 KiB UTF-8 for strategy instructions | Allow Markdown and preserve spacing. Reject oversized strategy files before saving. |
+| 219 KiB library data budget for new entries | Both available and removed strategies count toward the budget. Reserve space for the complete record envelope. Removal and restoration move existing entries within that record. |
 
 ## Acceptance criteria
 
-- Import and removal retain transaction consistency. Method and timestamp survive reload. Older valid reports remain usable.
+- Import and removal retain transaction consistency. Attribution and timestamp survive reload. Older valid reports remain usable.
 - A confirmed edit updates one report and returns its new token. Stale, invalid, oversized, or unauthorized saves preserve the stored report.
 - Concurrent edits and removal cannot lose a successful write or resurrect a deleted record. An uncertain outcome requires a reload before retry.
-- Private custom instructions retain their current scope and revision checks.
+- Strategy imports and removals stay within the trusted site and account. A removed legacy entry stays unavailable until explicitly re-imported.
+- Report attribution remains available to the owner after removal. A strategy removed before soft removal was introduced can be recovered by importing its original file.
+- A colleague with Jira issue access can read the report and import the same strategy JSON to resolve its ID in their own library.
 
 See [Import Pipeline](IMPORT_PIPELINE.md), [Forge API Contracts](FORGE_API_CONTRACTS.md), and [Schema and Validation](JSON_SCHEMA_VALIDATION.md).

@@ -2,7 +2,7 @@
 
 **Authority:** Level 5 — Implementation Specification  
 
-**Parents:** [Investigation Explorer](../features/INVESTIGATION_VISUALIZATION.md), [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md)
+**Parents:** [Investigation Context](../features/INVESTIGATION_CONTEXT.md), [Investigation Explorer](../features/INVESTIGATION_VISUALIZATION.md), [Investigation Management](../features/INVESTIGATION_MANAGEMENT.md)
 
 **Implementation authority:** [Implementation Overview](IMPLEMENTATION_OVERVIEW.md)
 
@@ -10,16 +10,25 @@
 
 | Component | Responsibility |
 |---|---|
-| `App.tsx` | Jira actions, research method selection, import confirmation, saved investigations and workspace-wide expansion controls. |
+| `App.tsx` | Jira actions, prompting strategy selection, import confirmation, saved investigations and workspace-wide expansion controls. |
+| Strategy management | Preset browsing, private strategy import and removal, and strategy-builder input selection. Replace the single-instruction settings surface. |
 | `useWorkspace.ts` | Forge Bridge and preview APIs, ordered directory, selected saved IDs, per-report loading and errors, and confirmed mutations. |
 | `InvestigationExplorer.tsx` | Per-report hierarchy, expansion, shared card occurrences, and focus navigation. |
 | `CardContent.tsx` | Inline evidence and source rendering, category-specific fields, related references and relative impacts. |
 | `CardEditor.tsx` and `Markdown.tsx` | Textarea draft and formatting controls, literal code fields, and safe Markdown rendering. |
 | `inspection/flow_collection.ts` | Relationship-derived sections and impacted IDs independent of adjacency. |
 
+## Prompt and strategy controls
+
+Group current preset revisions and available custom strategies in the selector. **Manage Strategies** provides a read-only instruction view, JSON import, and confirmed removal of a custom strategy. Custom strategy JSON can be downloaded and shared directly. A successful import selects the strategy. Removing the selected strategy selects the default preset. Removed strategies remain readable and downloadable in Manage Strategies. Importing the same JSON restores availability. A library loading failure leaves presets usable.
+
+**Strategy Builder** opens a form with an optional goal, starting strategy, and single saved report from the issue directory. The report starts empty regardless of Explorer selection. Show report names and import times. When the original strategy resolves, show its name in its original badge color, including historical presets and removed custom strategies. **Copy Strategy Builder Prompt** copies the assembled prompt or displays selectable fallback text.
+
+Report import uses the strategy ID in the validation result. Matching report and strategy badges share a color. Badge colors are derived from the strategy ID and survive strategy removal and preset revisions on reports referencing the original ID. Display a custom strategy name only when it resolves in the current user's library.
+
 ## Selection and grouping
 
-Load the directory once per issue workspace and fetch each selected record on demand. Key state by saved ID and guard responses so a deselected or removed report cannot reappear because of a late fetch. A failed fetch affects only its section. After an import succeeds, add the returned report to the current selection. On confirmed removal, remove that ID from the selection and loaded state. Select the first report on initial load when available. Use a collapsible sidebar on narrow panels. Provide the full accessible method label if the sidebar truncates it.
+Load the directory once per issue workspace and fetch each selected record on demand. Key state by saved ID and guard responses so a deselected or removed report cannot reappear because of a late fetch. A failed fetch affects only its section. After an import succeeds, add the returned report to the current selection. On confirmed removal, remove that ID from the selection and loaded state. Select the first report on initial load when available. Use a collapsible sidebar on narrow panels. Provide the full accessible strategy attribution label if the sidebar truncates it.
 
 For each selected report, resolve nodes by report-local ID. Render primary sections in report order. The `influence` and `knowledge` relationships link group members to each primary target. Count distinct members within each group. A repeated card occurrence resolves to the same node by saved investigation ID and node ID. Give each occurrence a unique UI anchor within its primary section.
 
@@ -36,6 +45,10 @@ Each investigation can have a single open card editor. The draft supports the ti
 Ask before discarding dirty drafts through Cancel, another edit in the same report, deselection, removal, or a workspace reload. Expanding and collapsing preserves mounted drafts. Validation failures preserve the draft. After a stale or uncertain save, reload the record and compare the saved node with the draft's starting node. If it matches, the edit can be retried with the latest revision. If it has changed, retain the draft for copying and require reopening from the latest card before saving.
 
 ## Acceptance criteria
+
+- The strategy selector, library, and both copy actions are keyboard-accessible in narrow and wide Jira panels.
+- Import, view, and remove a custom strategy and verify the result after reload and on another issue on the same site. A different account has its own library. Verify removal hides the strategy from both selectors and retains its name and color on reports. Re-import restores the original entry. Failed mutations preserve the confirmed state.
+- Choosing multiple Explorer reports does not prefill the Strategy Builder reference. Selecting one in the builder includes that report only.
 
 - Selecting multiple imports displays separate reports even when their local node IDs or names match. Import, removal, late responses, and individual load failures affect the relevant report only.
 - Reports with several primary targets show correct group counts and shared references. An edit to a shared node appears in every occurrence after confirmation.

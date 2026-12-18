@@ -16,12 +16,12 @@ FlowLens is a Jira Cloud application built on Atlassian Forge.
 | Component | Responsibility |
 |---|---|
 | Jira Integration | Retrieve Jira issue context and supporting materials. |
-| Investigation Context Builder | Assemble shared and selected-method instructions, custom preferences, Jira context, and the output schema. |
+| Investigation Context Builder | Assemble investigation materials from a selected strategy and prepare strategy-authoring requests. |
 | Schema and Validation | Define and validate structured investigation data. |
 | Investigation Import Pipeline | Validate report imports, associate their application metadata, and persist them independently. |
-| Investigation UI | Manage multi-selection and show expandable, editable cards grouped by primary target. |
+| Investigation UI | Manage prompting strategies, prepare prompt actions, and show expandable, editable reports. |
 | Forge Resolver | Handle communication between the frontend and Forge services. |
-| Forge Storage | Persist one validated report per investigation, its app metadata, and private user preferences. |
+| Forge Storage | Persist one validated report per investigation, its app metadata, and reusable custom strategies. |
 
 The external AI remains outside the FlowLens application architecture.
 
@@ -31,25 +31,19 @@ The external AI remains outside the FlowLens application architecture.
 
 The frontend retrieves Jira issue context through the Forge resolver.
 
-One Investigation Context Builder assembles shared instructions, the selected research method, saved custom instructions, authorized issue context, and the existing v2 schema.
-
-The resulting materials are delivered through Copy Prompt or Export Package.
+The Investigation Context Builder combines shared report rules, the selected strategy, authorized issue context, and the v2 schema for **Copy Investigation Prompt** and **Export Package**. A separate template for **Copy Strategy Builder Prompt** uses the same schema and report semantics. It adds authoring guidance and, when a saved report is selected, authorized issue and report context and available historical strategy information.
 
 ### 3.2. External Investigation
 
-The developer provides the materials to their preferred AI.
-
-The AI researches relevant domain knowledge, investigates source code, and produces a structured JSON report following the investigation schema.
-
-FlowLens does not execute or manage this external process.
+The developer provides the materials to their preferred AI, which follows the selected methodology and produces a v2 report. Strategy authoring takes place in a separate conversation with the developer's AI.
 
 ### 3.3. Report Import
 
 The developer imports the investigation report.
 
-The import pipeline validates the report and saves it under an independent ID with its research method and import timestamp. The app owns this metadata.
+The import pipeline validates the report and saves it under an independent ID with its strategy attribution and import timestamp. The report supplies the strategy ID when available. The app assigns the saved ID and import timestamp.
 
-Invalid reports must not replace valid saved investigations.
+Invalid imports leave saved investigations intact.
 
 ### 3.4. Investigation Explorer
 
@@ -57,22 +51,33 @@ The frontend fetches selected reports and renders each as its own section. It gr
 
 ### 3.5. Edit and retrieve
 
-The resolver authorizes and validates card edits before persisting changes to the same saved report. Revision checks protect changes across tabs and users. Forge persists investigations under the stable Jira issue ID and keeps custom instructions private to the user and site.
+The resolver authorizes and validates card edits before persisting changes to the same saved report. Revision checks protect changes across tabs and users. Forge persists investigations under the stable Jira issue ID and stores reusable custom strategies separately from shared issue reports.
 
-## 4. Implementation Specifications
+## 4. Strategy decisions
+
+| Decision | Behavior |
+|---|---|
+| Scope | Store imported strategies per Atlassian account and Jira site. Share strategy JSON directly with colleagues who request it. |
+| Selection | Start with **Quick understanding research**. Select a newly imported strategy and return to the default when the active strategy is removed. |
+| Presets | **Quick understanding research** traces outcomes. **Root cause analysis** weighs explanations of an observed mismatch against evidence. A new preset revision has a new ID. Keep earlier revisions for lookup. |
+| Strategy identity | Import an immutable JSON strategy. The same normalized name and instructions produce the same ID across accounts. Removal changes availability and retains the strategy. Re-import restores its availability. |
+| Report attribution | Copy the selected strategy ID into the report JSON. Resolve it against all preset revisions and both available and removed strategies in the viewer’s private library. |
+| Builder reference | Include one explicitly selected report and current authorized Jira fields. Include its strategy when the recorded ID resolves. |
+
+## 5. Implementation Specifications
 
 | Document | Responsibility |
 |---|---|
-| [Investigation Context Builder](INVESTIGATION_CONTEXT_BUILDER.md) | Method instructions and context assembly. |
+| [Investigation Context Builder](INVESTIGATION_CONTEXT_BUILDER.md) | Investigation and strategy builder prompt assembly. |
 | [JSON Schema and Validation](JSON_SCHEMA_VALIDATION.md) | JSON contract and validation rules. |
 | [Import Pipeline](IMPORT_PIPELINE.md) | Investigation report processing. |
-| [UI Design](UI_DESIGN.md) | Explorer layout, cards, and interactions. |
+| [UI Design](UI_DESIGN.md) | Strategy management, prompt actions, and Explorer interactions. |
 | [Data Storage](DATA_STORAGE.md) | Persistence, concurrency, and retrieval. |
 | [Forge API Contracts](FORGE_API_CONTRACTS.md) | Frontend and backend communication contracts. |
 
 Existing Forge architecture and development documentation remain applicable unless explicitly superseded by updated requirements.
 
-## 5. Implementation Principles
+## 6. Implementation Principles
 
 - Preserve existing architecture and behavior wherever compatible with the feature requirements.
 - Reuse and evolve existing components before introducing new ones.
@@ -83,7 +88,7 @@ Existing Forge architecture and development documentation remain applicable unle
 - Keep technical requirements in their respective implementation specifications.
 - Clearly distinguish target implementation from existing implementation.
 
-## 6. Documentation Authority
+## 7. Documentation Authority
 
 The authority order is:
 

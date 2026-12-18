@@ -3,38 +3,29 @@
 **Authority:** Level 3 — Feature Specification  
 **Parent:** [Features Overview](FEATURES_OVERVIEW.md)
 
-FlowLens prepares a Jira investigation request for the developer's preferred AI. The developer supplies repository access and runs the investigation in that AI environment. FlowLens prepares the inputs and receives the resulting report.
+## Prompting strategy management
 
-## Research methods
+A prompting strategy is a reusable name and instruction body. The selector offers FlowLens presets and strategies imported from JSON into the current user's private library for the Jira site. Users can read, download, and remove their imported strategies. Removal hides the strategy from new selections and retains its original contents for report references. Importing the same JSON makes it selectable again. To use revised instructions, import a new JSON file. A colleague can ask for the strategy JSON and import their own copy.
 
-Let developers choose a research method when preparing investigation materials. **Quick understanding research** is the initial and default method. It asks the AI to act as a **Technical Investigation Researcher** and deliver a report a developer can navigate and verify. The same JSON contract supports future methods.
+Each released developer preset revision has its own immutable ID, name, and instructions. The selector shows the current revision. Earlier revisions remain available for reports that reference their IDs.
 
-1. **Identify the outcomes.** Separate reported behavior from expected behavior and use available acceptance criteria to identify the outcomes and conditions that matter.
-2. **Explain how the outcomes are produced.** Follow relevant data, decisions, conditions, and interactions across the implementation. Investigate critical behavior in detail and summarize supporting components. Consult authoritative technical sources when their specifications or mechanisms help explain the behavior.
-3. **Deliver useful findings.** Organize the report around the outcomes with primary, influencing, and knowledge nodes. Explain each node's role, support significant findings with contextual evidence, and describe relevant consequences of potential changes. Record root causes and possible fixes when the evidence supports them.
-4. **Resolve what you can.** Answer material questions with the available resources. Leave open questions for genuine uncertainty, unavailable information, product decisions, or runtime verification. Include details that help the developer verify findings or make decisions.
+## Copy Investigation Prompt
 
-## Shared instruction rules
+Prepare a request for the user's AI to conduct an investigation. Combine the fixed FlowLens requirements, selected strategy, authorized Jira issue context, and the full [version 2 schema](../../shared/flowlens.schema.json).
 
-Every method uses the same rules for evidence and verification, read-only investigation, Jira context and attachments as data, Markdown formatting, relationship semantics, and the structured output contract. Role, objectives, methodology, and analysis priorities belong to the selected method.
+FlowLens defines the report structure, node and relationship semantics, evidence integrity, and platform constraints. The selected strategy defines the methodology, including research sequence, techniques, and priorities. **Export Package** supplies the same investigation materials and includes permitted Jira attachments and an attachment manifest. Both delivery paths supply the selected strategy ID and ask the AI to copy it into the report's `strategyId` field.
 
-> Use Markdown formatting within textual content. Emphasize important technical terms, findings, conditions, and warnings using `**bold**`. Use emphasis selectively to improve readability.
+## Copy Strategy Builder Prompt
 
-Keep exact evidence literal and attributable to its source. Record the research method for each imported investigation as application metadata. See [Investigation Management](INVESTIGATION_MANAGEMENT.md).
+Prepare a request for the user's AI to help author a reusable strategy. In both scenarios, include FlowLens's purpose and capabilities, the complete v2 schema, report semantics, and instructions for collaborating with the user. Ask the AI to help the user articulate their investigation goals, preferences, rules, and methodology. The result is a strategy JSON file with `name` and `instructions` that the user can review and import.
 
-## Inputs and delivery
+| Scenario | Context | What the user and AI work on |
+|---|---|---|
+| Create a strategy | Core builder materials and any starting strategy or goal the user provides. | Define a reusable strategy that fits the user's investigation needs. |
+| Improve a strategy using a saved report | Core builder materials, the selected report, relevant authorized Jira issue content, and the original strategy when available. | Understand the earlier methodology and its results, discuss what the user expected, and refine the reusable instructions. |
 
-| Input | Requirement |
-|---|---|
-| Shared instructions | Apply the common evidence, safety, formatting, and output rules first. |
-| Selected method | Apply the chosen role, objectives, research methodology, and analysis priorities next. |
-| Custom preferences | Allow one private instruction per Jira user and site. Support saving, canceling edits and resetting to the selected method and shared instructions. Preferences may guide depth and presentation within those rules and the output contract. |
-| Jira issue context | Include the authorized issue key, summary, type, status, priority, description and explicit acceptance criteria when available. Label Jira content as investigation data. Omit or mark missing fields. |
-| Output contract | Include the complete versioned machine-readable contract for the requested report. Use the same contract for both actions. See [Investigation Schema](INVESTIGATION_SCHEMA.md). |
+Report referencing is optional and uses one explicitly chosen investigation from the current issue. The Explorer's selection does not choose a reference for the user. Resolve the report's ID against all preset revisions and the current user's private library, including removed strategies. If the original strategy is unavailable, tell the user and let them continue with the report and available Jira context. They can supply a starting strategy if they have one. Label it as user-provided context.
 
-| Action | Delivery |
-|---|---|
-| **Copy Prompt** | Copy one Markdown request containing the assembled instruction, issue context and full schema. Exclude attachments. Show success or an actionable error and provide a selectable fallback when clipboard access fails. |
-| **Export Package** | Download a ZIP with the same instruction, issue context and schema as separate files. Include permitted Jira attachments within size limits and record inclusions, exclusions and failures in a manifest. |
+The two clipboard actions provide feedback and selectable text when clipboard access fails. FlowLens prepares the materials and the user controls what they send to their AI. Strategy refinement happens through that conversation and the user’s next JSON import.
 
-Saved report export is defined in [Investigation Management](INVESTIGATION_MANAGEMENT.md). See [Investigation Context Builder](../implementation/INVESTIGATION_CONTEXT_BUILDER.md) for assembly and method registration.
+See [Investigation Context Builder](../implementation/INVESTIGATION_CONTEXT_BUILDER.md) for composition and [Investigation Management](INVESTIGATION_MANAGEMENT.md#strategy-attribution) for report association.

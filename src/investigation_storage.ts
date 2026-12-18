@@ -1,6 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { applyCardChanges } from '../shared/card_edit';
-import { defaultResearchMethod, isResearchMethod } from '../shared/research_methods';
+import { initialQuickUnderstandingMethod, isResearchMethod, researchMethods } from '../shared/research_methods';
+import {
+  emptyStrategyLibrary, importStrategy, removeStrategy, strategyIdentity, validateStrategy,
+  type StrategyCollection, type StrategyLibrary,
+} from '../shared/strategy';
 import { parseInspection, validateInspection } from '../shared/import_inspection';
 import {
   availableInvestigationName, defaultPreference, jsonBytes, maxCardSavePayloadBytes, maxImportPayloadBytes, maxRecordBytes,
@@ -52,9 +56,10 @@ async function readInvestigation(store: InvestigationStore, prefix: string, id: 
   try {
     if (saved.data?.id !== id) throw new Error('Stored ID mismatch');
     validateInspection(saved.data.report);
-    const { report, method, importedAt } = saved.data;
+    const { report, strategyId = report.strategyId, method, importedAt } = saved.data;
     return {
       id, report, revision: saved.revision,
+      ...(strategyId && { strategyId }),
       ...(method !== undefined && { method }),
       ...(importedAt !== undefined && { importedAt }),
     };
@@ -65,7 +70,68 @@ async function readInvestigation(store: InvestigationStore, prefix: string, id: 
 
 /** Owns issue indexes, reports and account preferences, independently of Forge transport. */
 export function investigationStorage(store: InvestigationStore) {
+  async function getStrategies(scope: UserScope): Promise<StrategyLibrary> {
+    const key = `strategies:${identity(scope.tenant, scope.accountId)}`;
+    const saved = await store.get<{ strategies: StrategyCollection['strategies']; removedStrategies?: StrategyCollection['removedStrategies'] }>(key);
+    if (saved) return { ...emptyStrategyLibrary, ...saved.data, revision: saved.revision };
+    const legacy = await store.get<{ text: string }>(instructionKey(scope));
+    const text = legacy?.data.text.trim();
+    if (!text) return emptyStrategyLibrary;
+    const input = {
+      name: 'Previous custom instructions',
+      instructions: researchMethods[initialQuickUnderstandingMethod].instructions + '\n\n# Custom Investigation Preferences\n\n' +
+        'Apply these preferences within the foundational investigation rules and the required JSON Schema.\n\n' +
+        text,
+    };
+    return { ...emptyStrategyLibrary, strategies: [{ ...input, id: strategyId(input) }] };
+  }
+
+  function strategyId(input: { name: string; instructions: string }) {
+    return 'custom:' + createHash('sha256').update(strategyIdentity(input)).digest('hex');
+  }
+
+  async function changeStrategies(
+    scope: UserScope,
+    expected: string | null,
+    change: (library: StrategyCollection) => StrategyCollection | undefined,
+  ) {
+    const library = await getStrategies(scope);
+    const conflict = () => new WorkspaceError('Your strategy library changed. Reload it before trying again.', true);
+    if (library.revision !== expected) throw conflict();
+    const data = change(library);
+    if (!data) return library;
+    const key = `strategies:${identity(scope.tenant, scope.accountId)}`;
+    const grows = data.strategies.length + data.removedStrategies.length >
+      library.strategies.length + library.removedStrategies.length;
+    if (grows && jsonBytes(data) > 219 * 1024) {
+      throw new WorkspaceError('Your strategy library is full. Removed strategies still count toward its storage limit.');
+    }
+    const value = record(data);
+    if (!await store.commit(key, expected, [{ key, value }])) throw conflict();
+    return { ...data, revision: value.revision };
+  }
+
   return {
+    getStrategies,
+
+    addStrategy(scope: UserScope, input: unknown, expected: string | null) {
+      let strategy;
+      try {
+        strategy = validateStrategy(input);
+      } catch (error) {
+        throw new WorkspaceError(error instanceof Error ? error.message : 'Invalid strategy file.');
+      }
+      const id = strategyId(strategy);
+      return changeStrategies(scope, expected, library => importStrategy(library, { ...strategy, id }));
+    },
+
+    removeStrategy(scope: UserScope, id: unknown, expected: string | null) {
+      if (typeof id !== 'string' || !/^custom:[0-9a-f]{64}$/.test(id)) {
+        throw new WorkspaceError('Select a custom strategy to remove.');
+      }
+      return changeStrategies(scope, expected, library => removeStrategy(library, id));
+    },
+
     async list(scope: IssueScope): Promise<InvestigationSummary[]> {
       const directory = await store.get<Directory>(issuePrefix(scope));
       return directory?.data.flows ?? [];
@@ -75,8 +141,8 @@ export function investigationStorage(store: InvestigationStore) {
       return readInvestigation(store, issuePrefix(scope), id);
     },
 
-    async import(scope: IssueScope, text: unknown, method: unknown = defaultResearchMethod) {
-      if (!isResearchMethod(method)) throw new WorkspaceError('Choose a valid research method.');
+    async import(scope: IssueScope, text: unknown, method?: unknown) {
+      if (method !== undefined && !isResearchMethod(method)) throw new WorkspaceError('Choose a valid research method.');
       if (typeof text !== 'string' || jsonBytes({ text, method }) > maxImportPayloadBytes) {
         throw new WorkspaceError('The import exceeds the 450 KB request limit. Reduce the report size.');
       }
@@ -95,7 +161,12 @@ export function investigationStorage(store: InvestigationStore) {
         const current = await store.get<Directory>(prefix);
         const flows = current?.data.flows ?? [];
         const name = availableInvestigationName(report.investigation.name, flows);
-        const saved: StoredInvestigation = { id, method, importedAt, report: { ...report, investigation: { ...report.investigation, name } } };
+        const saved: StoredInvestigation = {
+          id,
+          ...(report.strategyId ? { strategyId: report.strategyId } : method ? { method } : {}),
+          importedAt,
+          report: { ...report, investigation: { ...report.investigation, name } },
+        };
         const value = record(saved);
         const next = [...flows, summarizeInvestigation(saved)];
         if (await store.commit(prefix, current?.revision ?? null, [

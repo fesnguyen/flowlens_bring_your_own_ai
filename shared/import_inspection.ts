@@ -14,6 +14,7 @@ type Schema = {
   minItems?: number;
   maxItems?: number;
   minLength?: number;
+  maxLength?: number;
   pattern?: string;
   minimum?: number;
 };
@@ -74,6 +75,7 @@ function validate(value: unknown, rule: Schema, path: string, schema: AnalysisSc
   } else if (rule.type === 'string') {
     if (typeof value !== 'string') return `${path} must be a string`;
     if (rule.minLength !== undefined && value.length < rule.minLength) return `${path} is too short`;
+    if (rule.maxLength !== undefined && value.length > rule.maxLength) return `${path} is too long`;
     if (rule.pattern && !new RegExp(rule.pattern).test(value)) return `${path} has an invalid format`;
   } else if (rule.type === 'integer') {
     if (!Number.isInteger(value)) return `${path} must be an integer`;

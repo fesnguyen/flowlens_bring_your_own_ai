@@ -2,55 +2,39 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle, ArrowDownToLine, Check, Copy, GitBranch, GitFork, LoaderCircle, Trash2, Upload, X,
 } from 'lucide-react';
-import { defaultResearchMethod, researchMethods, type ResearchMethodId } from '../../../shared/research_methods';
+import { defaultResearchMethod } from '../../../shared/research_methods';
+import { activePresetStrategies, presetStrategies, type PromptStrategy } from '../../../shared/strategy';
 import type { InvestigationSummary } from '../../../shared/workspace';
 import { InvestigationExplorer } from './InvestigationExplorer';
-import { InstructionSettings } from './InstructionSettings';
+import { importDate, StrategyBuilderPanel, StrategyLabel, StrategyLibraryPanel } from './StrategyControls';
 import { useInspectionActions, type InspectionAction } from './useInspectionActions';
 import { useWorkspace } from './useWorkspace';
 
 const inspectionActions = [
-  { action: 'copy', label: 'Copy Inspection Prompt', compact: 'Copy prompt', busy: 'Copying…', icon: Copy },
-  { action: 'export', label: 'Export Inspection Package', compact: 'Export package', busy: 'Exporting…', icon: ArrowDownToLine },
+  { action: 'copy', label: 'Copy Investigation Prompt', compact: 'Copy prompt', busy: 'Copying…', icon: Copy },
+  { action: 'export', label: 'Export Package', compact: 'Export package', busy: 'Exporting…', icon: ArrowDownToLine },
 ] as const;
 
-function MethodPicker({ method, onChange, disabled }: {
-  method: ResearchMethodId;
-  onChange: (method: ResearchMethodId) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <label className="method-picker">
-      Research method
-      <select value={method} disabled={disabled} onChange={event => onChange(event.currentTarget.value as ResearchMethodId)}>
-        {Object.entries(researchMethods).map(([id, { displayName }]) => <option key={id} value={id}>{displayName}</option>)}
-      </select>
-    </label>
-  );
-}
-
-const importDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-function InvestigationRow({ flow, checked, disabled, onToggle, onRemove }: {
+function InvestigationRow({ flow, strategies, checked, disabled, onToggle, onRemove }: {
   flow: InvestigationSummary;
+  strategies: PromptStrategy[];
   checked: boolean;
   disabled: boolean;
   onToggle: () => void;
   onRemove: () => void;
 }) {
-  const name = (flow.method && researchMethods[flow.method]?.displayName) || 'Unknown method';
   const date = flow.importedAt && Number.isFinite(Date.parse(flow.importedAt))
     ? importDate.format(new Date(flow.importedAt))
     : 'Unknown import date';
 
   return (
     <li className="investigation-row">
-      <label className="investigation-choice" title={name + ' · ' + date + ' · ' + flow.name}>
+      <label className="investigation-choice" title={flow.name + ' · ' + date}>
         <input type="checkbox" checked={checked} onChange={onToggle} disabled={disabled} />
         <span className="investigation-label">
-          <strong>{name}</strong>
+          <strong>{flow.name}</strong>
+          <StrategyLabel id={flow.strategyId ?? flow.method} strategies={strategies} />
           <small>{date}</small>
-          <span className="sr-only">{flow.name}</span>
         </span>
       </label>
       <button className="button icon-button button-quiet" type="button" aria-label={'Remove ' + flow.name}
@@ -77,10 +61,12 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 export default function App() {
   const preview = window.self === window.top;
   const workspace = useWorkspace(preview);
-  const { loading, listError, issueKey, details, selected, flows, preference, mutation } = workspace;
+  const { loading, listError, issueKey, details, selected, flows, library, mutation } = workspace;
   const { busy, feedback, run, dismissFeedback } = useInspectionActions();
-  const [method, setMethod] = useState<ResearchMethodId>(defaultResearchMethod);
-  const [pendingImport, setPendingImport] = useState<{ file: File; method: ResearchMethodId }>();
+  const [strategyId, setStrategyId] = useState<string>(defaultResearchMethod);
+  const [showLibrary, setShowLibrary] = useState(false);
+  const [showBuilder, setShowBuilder] = useState(false);
+  const [pendingImport, setPendingImport] = useState<File>();
   const [confirmRemoval, setConfirmRemoval] = useState<string>();
   const [removalError, setRemovalError] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -90,7 +76,17 @@ export default function App() {
   const promptField = useRef<HTMLTextAreaElement>(null);
   const actionTrigger = useRef<HTMLElement>();
 
-  const canInspect = Boolean(!preview && issueKey && preference && !workspace.preferenceLoading && !loading && !busy);
+  const customStrategies = library?.strategies ?? [];
+  const removedStrategies = library?.removedStrategies ?? [];
+  const availableStrategies = [...activePresetStrategies, ...customStrategies];
+  const historicalStrategies = [...presetStrategies, ...customStrategies, ...removedStrategies];
+  const strategy = availableStrategies.find(item => item.id === strategyId) ?? activePresetStrategies[0]!;
+  const canInspect = Boolean(!preview && issueKey && !loading && !busy);
+  useEffect(() => {
+    if (library && strategy.id !== strategyId) {
+      setStrategyId(defaultResearchMethod);
+    }
+  }, [library, strategy.id, strategyId]);
   const canImport = Boolean(issueKey && !loading && !mutation && !pendingImport);
 
   useEffect(() => {
@@ -117,7 +113,7 @@ export default function App() {
 
   function prepare(action: InspectionAction, button: HTMLElement) {
     actionTrigger.current = button;
-    void run(action, method, preference?.text);
+    void run(action, strategy);
   }
 
   const activeNotice = workspace.notice;
@@ -130,7 +126,15 @@ export default function App() {
           {issueKey && <span className="issue-key">{issueKey}</span>}
           {preview && <span className="sample-label">Preview</span>}
         </div>
-        <MethodPicker method={method} onChange={setMethod} disabled={Boolean(busy)} />
+        <label className="method-picker">
+          Strategy
+          <select value={strategy.id} disabled={Boolean(busy)} onChange={event => setStrategyId(event.currentTarget.value)}>
+            <optgroup label="Presets">{activePresetStrategies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>
+            {!!customStrategies.length && <optgroup label="My strategies">
+              {customStrategies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </optgroup>}
+          </select>
+        </label>
         <div className="header-actions" aria-label="Investigation actions">
           {inspectionActions.map(({ action, label, compact, busy: busyLabel, icon: Icon }) => (
             <button key={action} type="button" className="button button-quiet" aria-label={label}
@@ -139,38 +143,56 @@ export default function App() {
               {busy === action ? busyLabel : <><span className="full-label">{label}</span><span className="short-label">{compact}</span></>}
             </button>
           ))}
+          <button type="button" className="button button-quiet" aria-expanded={showBuilder}
+            disabled={Boolean(busy)} onClick={event => {
+              actionTrigger.current = event.currentTarget;
+              setShowBuilder(open => !open);
+            }}>Strategy Builder</button>
           <button type="button" className="button button-primary" disabled={!canImport} onClick={() => importInput.current?.click()}>
             <Upload size={15} aria-hidden="true" /> {mutation === 'import' ? 'Saving…' : 'Import JSON'}
           </button>
         </div>
-        <InstructionSettings preference={preference} loading={workspace.preferenceLoading} loadError={workspace.preferenceError}
-          onSave={workspace.savePreference} onReload={workspace.retryPreference} />
+        <div className="instruction-settings">
+          <button type="button" className="button button-quiet" aria-expanded={showLibrary}
+            onClick={() => setShowLibrary(open => !open)}>Manage Strategies</button>
+          {showLibrary && <StrategyLibraryPanel all={[...availableStrategies, ...removedStrategies]} library={library}
+            loading={workspace.libraryLoading}
+            loadError={workspace.libraryError} onReload={workspace.retryLibrary}
+            onAdd={async input => {
+              const id = await workspace.addStrategy(input);
+              if (id) setStrategyId(id);
+            }} onRemove={workspace.removeStrategy} onClose={() => setShowLibrary(false)} />}
+        </div>
       </header>
+      {showBuilder && <div className="builder-panel">
+        <StrategyBuilderPanel flows={flows} strategies={availableStrategies} history={historicalStrategies}
+          busy={Boolean(busy)} preview={preview}
+          onClose={() => { setShowBuilder(false); actionTrigger.current?.focus(); }}
+          onCopy={(goal, starting, reportId) => void run('builder', { goal, starting, reportId, strategies: historicalStrategies })} />
+      </div>}
 
       <input ref={importInput} type="file" accept=".json,application/json" hidden aria-label="Import FlowLens analysis JSON"
         onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
-          if (file && canImport) setPendingImport({ file, method });
+          if (file && canImport) setPendingImport(file);
         }} />
 
       {pendingImport && (
         <section className="import-confirmation" aria-label="Confirm investigation import">
-          <strong>{pendingImport.file.name}</strong>
-          <MethodPicker method={pendingImport.method} disabled={Boolean(mutation)}
-            onChange={chosen => setPendingImport(current => current && { ...current, method: chosen })} />
+          <strong>{pendingImport.name}</strong>
           <button type="button" className="button" disabled={Boolean(mutation)} onClick={() => setPendingImport(undefined)}>Cancel</button>
           <button type="button" className="button button-primary" disabled={Boolean(mutation)} onClick={async () => {
-            await workspace.importFile(pendingImport.file, pendingImport.method);
+            await workspace.importFile(pendingImport);
             setPendingImport(undefined);
           }}>{mutation === 'import' ? 'Saving…' : 'Confirm import'}</button>
         </section>
       )}
 
-      {workspace.preferenceError && issueKey && (
+      {workspace.libraryError && issueKey && (
         <div className="feedback feedback-error" role="alert">
-          <AlertCircle size={15} aria-hidden="true" />{workspace.preferenceError}
-          <button className="button button-quiet" type="button" onClick={() => void workspace.retryPreference()}>Retry</button>
+          <AlertCircle size={15} aria-hidden="true" />{workspace.libraryError}
+          <button className="button button-quiet" type="button" onClick={() => void workspace.retryLibrary()}>Retry</button>
         </div>
       )}
       {activeNotice && (
@@ -194,7 +216,7 @@ export default function App() {
       {(feedback || busy) && (
         <div className={`feedback ${feedback?.error ? 'feedback-error' : feedback ? 'feedback-success' : ''}`}
           role={feedback?.error ? 'alert' : 'status'}>
-          <span>{feedback?.message ?? (busy === 'copy' ? 'Preparing inspection prompt…' : 'Preparing inspection package…')}</span>
+          <span>{feedback?.message ?? (busy === 'builder' ? 'Preparing strategy builder prompt…' : busy === 'copy' ? 'Preparing investigation prompt…' : 'Preparing package…')}</span>
           {feedback?.download && <a href={feedback.download.url} download={feedback.download.filename}>Download ZIP</a>}
           {feedback && <button type="button" className="button icon-button button-quiet feedback-dismiss"
             aria-label="Dismiss inspection message" onClick={() => {
@@ -205,7 +227,7 @@ export default function App() {
       )}
       {feedback?.prompt && (
         <div className="inspection-prompt-fallback">
-          <label htmlFor="inspection-prompt">Inspection prompt</label>
+          <label htmlFor="inspection-prompt">Prompt</label>
           <textarea id="inspection-prompt" ref={promptField} readOnly rows={5} value={feedback.prompt} />
         </div>
       )}
@@ -236,7 +258,7 @@ export default function App() {
                 <div id="saved-investigation-list" className={'sidebar-body' + (sidebarOpen ? ' sidebar-open' : '')}>
                   <ul className="flow-list">
                     {flows.map(flow => (
-                      <InvestigationRow key={flow.id} flow={flow} checked={selected.includes(flow.id)}
+                      <InvestigationRow key={flow.id} flow={flow} strategies={historicalStrategies} checked={selected.includes(flow.id)}
                         disabled={Boolean(mutation)} onToggle={() => {
                           if (!selected.includes(flow.id) || confirmDiscard(flow.id)) {
                             dirtyReports.current.delete(flow.id);

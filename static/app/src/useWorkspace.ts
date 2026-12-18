@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyCardChanges, type CardSave } from '../../../shared/card_edit';
-import { defaultResearchMethod, type ResearchMethodId } from '../../../shared/research_methods';
+import { defaultResearchMethod } from '../../../shared/research_methods';
+import {
+  emptyStrategyLibrary, importStrategy, removeStrategy as markStrategyRemoved, strategyIdentity,
+  type StrategyInput, type StrategyLibrary,
+} from '../../../shared/strategy';
 import type { ResolverDefinitions, WorkspaceResult } from '../../../src/definitions';
 import {
-  availableInvestigationName, defaultPreference, jsonBytes, maxImportPayloadBytes, summarizeInvestigation, validateInstruction,
-  type InvestigationSummary, type InstructionPreference, type SavedInvestigation,
+  availableInvestigationName, jsonBytes, maxImportPayloadBytes, summarizeInvestigation,
+  type InvestigationSummary, type SavedInvestigation,
 } from '../../../shared/workspace';
 import { parseInspection } from '../../../shared/import_inspection';
 import { mockInspection } from './mockInspection';
 
 type WorkspaceApi = {
-  [Key in Exclude<keyof ResolverDefinitions, 'getInspectionIssue' | 'getInspectionAttachment'>]:
+  [Key in Exclude<keyof ResolverDefinitions, 'getInspectionIssue' | 'getInspectionAttachment' | 'getCustomInstruction' | 'saveCustomInstruction'>]:
     (...args: Parameters<ResolverDefinitions[Key]>) => Promise<ReturnType<ResolverDefinitions[Key]>>;
 };
 
@@ -30,7 +34,7 @@ function previewApi(): WorkspaceApi {
     }, revision: 'preview-1', method: defaultResearchMethod, importedAt: '2026-12-10T14:20:00Z' },
   ];
   let nextKey = 2;
-  let preference = defaultPreference;
+  let library = emptyStrategyLibrary;
   const list = () => savedReports.map(summarizeInvestigation);
   return {
     listIssueFlows: async () => ok({ issueKey: mockInspection.issue.key, flows: list() }),
@@ -38,12 +42,12 @@ function previewApi(): WorkspaceApi {
       const entry = savedReports.find(item => item.id === id);
       return entry ? ok(entry) : { ok: false, message: 'This investigation is no longer available.' };
     },
-    importIssueAnalysis: async ({ text, method }) => {
+    importIssueAnalysis: async ({ text }) => {
       try {
         const report = parseInspection(text, mockInspection.issue.key);
         const name = availableInvestigationName(report.investigation.name, list());
         const id = String(nextKey++);
-        const saved: SavedInvestigation = { id, method, importedAt: new Date().toISOString(), revision: id,
+        const saved: SavedInvestigation = { id, importedAt: new Date().toISOString(), revision: id,
           report: { ...report, investigation: { ...report.investigation, name } } };
         savedReports = [...savedReports, saved];
         return ok({ flows: list(), saved });
@@ -66,10 +70,18 @@ function previewApi(): WorkspaceApi {
       savedReports = savedReports.filter(item => item.id !== id);
       return ok(list());
     },
-    getCustomInstruction: async () => ok(preference),
-    saveCustomInstruction: async ({ text }) => {
-      preference = { text: validateInstruction(text), revision: null };
-      return ok(preference);
+    getStrategies: async () => ok(library),
+    addStrategy: async ({ strategy }) => {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(strategyIdentity(strategy)));
+      const id = 'custom:' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      const next = importStrategy(library, { ...strategy, id });
+      if (next) library = { ...next, revision: String(nextKey++) };
+      return ok(library);
+    },
+    removeStrategy: async ({ id }) => {
+      const next = markStrategyRemoved(library, id);
+      if (next) library = { ...next, revision: String(nextKey++) };
+      return ok(library);
     },
   };
 }
@@ -84,8 +96,9 @@ async function connect(preview: boolean): Promise<WorkspaceApi> {
     importIssueAnalysis: args => invoke('importIssueAnalysis', args),
     saveInvestigationCard: args => invoke('saveInvestigationCard', args),
     deleteIssueFlow: args => invoke('deleteIssueFlow', args),
-    getCustomInstruction: () => invoke('getCustomInstruction'),
-    saveCustomInstruction: args => invoke('saveCustomInstruction', args),
+    getStrategies: () => invoke('getStrategies'),
+    addStrategy: args => invoke('addStrategy', args),
+    removeStrategy: args => invoke('removeStrategy', args),
   };
 }
 
@@ -109,9 +122,9 @@ export function useWorkspace(preview: boolean) {
   const selectedIds = useRef<string[]>([]);
   const initialized = useRef(false);
   const requests = useRef(new Map<string, symbol>());
-  const [preference, setPreference] = useState<InstructionPreference>();
-  const [preferenceError, setPreferenceError] = useState<string>();
-  const [preferenceLoading, setPreferenceLoading] = useState(true);
+  const [library, setLibrary] = useState<StrategyLibrary>();
+  const [libraryError, setLibraryError] = useState<string>();
+  const [libraryLoading, setLibraryLoading] = useState(true);
   const [mutation, setMutation] = useState<'import' | 'remove' | 'save'>();
   const lock = useRef(false);
   const [notice, setNotice] = useState<Notice>();
@@ -123,9 +136,9 @@ export function useWorkspace(preview: boolean) {
     }, () => {
       if (!active) return;
       setLoading(false);
-      setPreferenceLoading(false);
+      setLibraryLoading(false);
       setListError('Could not connect to Jira. Reopen FlowLens or try again.');
-      setPreferenceError('Could not connect to Jira.');
+      setLibraryError('Could not connect to Jira.');
     });
     return () => { active = false; };
   }, [preview, connectionAttempt]);
@@ -196,36 +209,41 @@ export function useWorkspace(preview: boolean) {
     }
   }, [api, loadFlow, setSelection]);
 
-  const reloadPreference = useCallback(async () => {
+  const reloadLibrary = useCallback(async () => {
     if (!api) return;
-    setPreferenceLoading(true);
-    setPreferenceError(undefined);
+    setLibraryLoading(true);
+    setLibraryError(undefined);
     try {
-      setPreference(unwrap(await api.getCustomInstruction()));
+      setLibrary(unwrap(await api.getStrategies()));
     } catch (error) {
-      setPreference(undefined);
-      setPreferenceError(errorMessage(error, 'Could not load your custom instruction. Try again.'));
+      setLibrary(undefined);
+      setLibraryError(errorMessage(error, 'Could not load your strategies. Try again.'));
     } finally {
-      setPreferenceLoading(false);
+      setLibraryLoading(false);
     }
   }, [api]);
 
   useEffect(() => {
     if (api) {
       void reload();
-      void reloadPreference();
+      void reloadLibrary();
     }
-  }, [api, reload, reloadPreference]);
+  }, [api, reload, reloadLibrary]);
 
-  async function savePreference(text: string) {
-    if (!api || !preference) throw new Error('Reload your custom instruction before saving.');
-    const next = unwrap(await api.saveCustomInstruction({
-      text: validateInstruction(text), revision: preference.revision,
-    }));
-    setPreference(next);
+  async function addStrategy(strategy: StrategyInput) {
+    if (!api || !library) throw new Error('Reload your strategies before importing.');
+    const next = unwrap(await api.addStrategy({ strategy, revision: library.revision }));
+    setLibrary(next);
+    return next.strategies.find(item => strategyIdentity(item) === strategyIdentity(strategy))?.id;
   }
 
-  async function importFile(file: File, method: ResearchMethodId) {
+  async function removeStrategy(id: string) {
+    if (!api || !library) throw new Error('Reload your strategies before removing one.');
+    const next = unwrap(await api.removeStrategy({ id, revision: library.revision }));
+    setLibrary(next);
+  }
+
+  async function importFile(file: File) {
     if (!api || lock.current) return;
     lock.current = true;
     setMutation('import');
@@ -233,12 +251,12 @@ export function useWorkspace(preview: boolean) {
     try {
       if (file.size > maxImportPayloadBytes) throw new Error('The file exceeds 450 KB. Reduce the report size.');
       const text = await file.text();
-      if (jsonBytes({ text, method }) > maxImportPayloadBytes) {
+      if (jsonBytes({ text }) > maxImportPayloadBytes) {
         throw new Error('The report exceeds the 450 KB request limit. Reduce the report size.');
       }
       let response;
       try {
-        response = await api.importIssueAnalysis({ text, method });
+        response = await api.importIssueAnalysis({ text });
       } catch {
         setNotice({ message: 'Could not confirm the import. Reload saved investigations before trying again.', error: true, reload: true });
         return;
@@ -300,10 +318,10 @@ export function useWorkspace(preview: boolean) {
   }
 
   return {
-    issueKey, flows, details, selected, loading, listError, reload, toggleFlow, loadFlow, saveCard, preference, preferenceError,
-    preferenceLoading, savePreference, mutation, notice, importFile, removeFlow,
-    retryPreference: async () => {
-      if (api) await reloadPreference();
+    issueKey, flows, details, selected, loading, listError, reload, toggleFlow, loadFlow, saveCard, library, libraryError,
+    libraryLoading, addStrategy, removeStrategy, mutation, notice, importFile, removeFlow,
+    retryLibrary: async () => {
+      if (api) await reloadLibrary();
       else await reload();
     },
     dismissNotice: () => setNotice(undefined),
