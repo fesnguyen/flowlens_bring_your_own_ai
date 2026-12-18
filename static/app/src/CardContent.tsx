@@ -37,7 +37,6 @@ export function CardContent({ node, report, onSelect }: {
   const titleFor = (id: string) => report.nodes.find(item => item.id === id)?.title ?? id;
   return (
     <div className="card-content">
-      {node.subheader && <Markdown text={node.subheader} />}
       {node.kind === 'primary' && (
         <>
           {node.expectedBehavior && <BlockDetails block={{ type: 'Expected behavior', text: node.expectedBehavior }} />}

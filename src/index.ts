@@ -76,6 +76,8 @@ export const handler = makeResolver<ResolverDefinitions>({
   saveInvestigationCard: ({ context, payload }) =>
     workspace.save(context, payload?.id, payload?.nodeId, payload?.revision, payload?.changes),
   deleteIssueFlow: ({ context, payload }) => workspace.remove(context, payload?.id),
+  getTheme: ({ context }) => workspace.getTheme(context),
+  saveTheme: ({ context, payload }) => workspace.saveTheme(context, payload?.theme),
   getStrategies: ({ context }) => workspace.getStrategies(context),
   addStrategy: ({ context, payload }) => workspace.addStrategy(context, payload?.strategy, payload?.revision),
   removeStrategy: ({ context, payload }) => workspace.removeStrategy(context, payload?.id, payload?.revision),

@@ -1,11 +1,12 @@
 import type { ResearchMethodId } from './research_methods';
 import type { Investigation } from './inspection';
 
-type ImportMetadata = { strategyId?: string; method?: ResearchMethodId; importedAt?: string };
+type ImportMetadata = { strategyId?: string; strategyName?: string; method?: ResearchMethodId; importedAt?: string };
 export type InvestigationSummary = { id: string; name: string } & ImportMetadata;
 export type StoredInvestigation = { id: string; report: Investigation } & ImportMetadata;
 export type SavedInvestigation = StoredInvestigation & { revision: string };
 
+export type Theme = 'light' | 'dark';
 export type InstructionPreference = { text: string; revision: string | null };
 export const defaultPreference: InstructionPreference = { text: '', revision: null };
 export const maxInstructionBytes = 32 * 1024;
@@ -18,8 +19,8 @@ export function jsonBytes(value: unknown): number {
   return new TextEncoder().encode(JSON.stringify(value)).byteLength;
 }
 
-export function summarizeInvestigation({ id, report, strategyId = report.strategyId, method, importedAt }: StoredInvestigation): InvestigationSummary {
-  return { id, name: report.investigation.name, ...(strategyId && { strategyId }), method, importedAt };
+export function summarizeInvestigation({ id, report, strategyId = report.strategyId, strategyName, method, importedAt }: StoredInvestigation): InvestigationSummary {
+  return { id, name: report.investigation.name, ...(strategyId && { strategyId }), ...(strategyName && { strategyName }), method, importedAt };
 }
 
 /** Allocate a unique issue-local display name without changing report references. */
