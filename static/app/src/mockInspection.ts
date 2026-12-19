@@ -38,3 +38,32 @@ export const mockInspection: Investigation = {
   ],
   remainingQuestions: ['What happens when the selected device is disconnected?'],
 };
+
+
+/** Fictional standalone workspace sample, matching the approved design's report hierarchy. */
+export const mockWorkspaceInspection: Investigation = {
+  version: 2,
+  issue: { key: mockInspection.issue.key },
+  investigation: {
+    name: 'Unified Talk and Text interaction',
+    summary: 'Understand the unified request processing flow.',
+  },
+  nodes: [
+    { id: 'endpoint', kind: 'primary', title: 'Butler interaction endpoint', subheader: 'Request processing and response delivery',
+      expectedBehavior: 'Route both Talk and Text through the same request processing flow.' },
+    { id: 'request', kind: 'influencing', title: 'Request service', responsibility: 'Validate and coordinate incoming requests.' },
+    { id: 'context', kind: 'influencing', title: 'Conversation context', responsibility: 'Prepare context for each interaction.' },
+    { id: 'provider', kind: 'influencing', title: 'Response provider', responsibility: 'Generate response text and audio when requested.' },
+    { id: 'delivery', kind: 'influencing', title: 'Response delivery', responsibility: 'Return the completed result to the client.' },
+    { id: 'audio', kind: 'knowledge', title: 'Audio response format', subheader: 'Audio and text have different delivery requirements.' },
+    { id: 'state', kind: 'knowledge', title: 'Request state', subheader: 'Request IDs connect processing and delivery.' },
+  ],
+  relationships: [
+    { kind: 'influence', source: 'request', target: 'endpoint' },
+    { kind: 'influence', source: 'context', target: 'endpoint' },
+    { kind: 'influence', source: 'provider', target: 'endpoint' },
+    { kind: 'influence', source: 'delivery', target: 'endpoint' },
+    { kind: 'knowledge', source: 'audio', target: 'endpoint' },
+    { kind: 'knowledge', source: 'state', target: 'endpoint' },
+  ],
+};

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyCardChanges, type CardSave } from '../../../shared/card_edit';
 import { defaultResearchMethod } from '../../../shared/research_methods';
 import {
-  emptyStrategyLibrary, importStrategy, removeStrategy as markStrategyRemoved, strategyIdentity,
+  emptyStrategyLibrary, presetStrategies, importStrategy, removeStrategy as markStrategyRemoved, strategyIdentity,
   type StrategyInput, type StrategyLibrary,
 } from '../../../shared/strategy';
 import type { ResolverDefinitions, WorkspaceResult } from '../../../src/definitions';
@@ -11,10 +11,10 @@ import {
   type InvestigationSummary, type SavedInvestigation,
 } from '../../../shared/workspace';
 import { parseInspection } from '../../../shared/import_inspection';
-import { mockInspection } from './mockInspection';
+import { mockInspection, mockWorkspaceInspection } from './mockInspection';
 
 type WorkspaceApi = {
-  [Key in Exclude<keyof ResolverDefinitions, 'getInspectionIssue' | 'getInspectionAttachment' | 'getCustomInstruction' | 'saveCustomInstruction'>]:
+  [Key in Exclude<keyof ResolverDefinitions, 'getInspectionIssue' | 'getInspectionAttachment' | 'getCustomInstruction' | 'saveCustomInstruction' | 'getTheme' | 'saveTheme'>]:
     (...args: Parameters<ResolverDefinitions[Key]>) => Promise<ReturnType<ResolverDefinitions[Key]>>;
 };
 
@@ -28,12 +28,16 @@ function unwrap<T>(result: WorkspaceResult<T>): T {
 /** The standalone preview exercises the viewer using fictional data and in-memory edits. */
 function previewApi(): WorkspaceApi {
   let savedReports: SavedInvestigation[] = [
-    { id: '0', report: mockInspection, revision: 'preview-0', method: defaultResearchMethod, importedAt: '2026-12-10T09:30:00Z' },
+    { id: '0', report: mockWorkspaceInspection, revision: 'preview-0', method: defaultResearchMethod, importedAt: '2026-12-16T03:24:00Z' },
     { id: '1', report: {
-      ...mockInspection, investigation: { ...mockInspection.investigation, name: 'Audio follow-up' },
-    }, revision: 'preview-1', method: defaultResearchMethod, importedAt: '2026-12-10T14:20:00Z' },
+      ...mockInspection, investigation: { ...mockInspection.investigation, name: 'Audio workflow refactor' },
+    }, revision: 'preview-1', strategyId: 'root-cause-analysis', importedAt: '2026-12-15T09:40:00Z' },
+    { id: '2', report: {
+      ...mockInspection, investigation: { ...mockInspection.investigation, name: 'Offline playback investigation' },
+    }, revision: 'preview-2', strategyId: 'custom:preview-legacy', strategyName: 'Legacy debugging',
+      importedAt: '2026-12-14T02:12:00Z' },
   ];
-  let nextKey = 2;
+  let nextKey = 3;
   let library = emptyStrategyLibrary;
   const list = () => savedReports.map(summarizeInvestigation);
   return {
@@ -47,7 +51,8 @@ function previewApi(): WorkspaceApi {
         const report = parseInspection(text, mockInspection.issue.key);
         const name = availableInvestigationName(report.investigation.name, list());
         const id = String(nextKey++);
-        const saved: SavedInvestigation = { id, importedAt: new Date().toISOString(), revision: id,
+        const strategyName = [...presetStrategies, ...library.strategies, ...library.removedStrategies].find(item => item.id === report.strategyId)?.name;
+        const saved: SavedInvestigation = { id, importedAt: new Date().toISOString(), revision: id, strategyName,
           report: { ...report, investigation: { ...report.investigation, name } } };
         savedReports = [...savedReports, saved];
         return ok({ flows: list(), saved });

@@ -1,7 +1,7 @@
 import type { CardSave } from '../shared/card_edit';
 import type { ResearchMethodId } from '../shared/research_methods';
 import type { StrategyInput, StrategyLibrary } from '../shared/strategy';
-import type { InvestigationSummary, InstructionPreference, SavedInvestigation } from '../shared/workspace';
+import type { InvestigationSummary, InstructionPreference, SavedInvestigation, Theme } from '../shared/workspace';
 import type { InspectionIssueContext } from '../static/app/src/inspection/issue_context';
 
 export type IssueAttachment = { id: string; filename: string; size?: number };
@@ -28,6 +28,8 @@ export type ResolverDefinitions = {
   importIssueAnalysis: (args: { text: string; method?: ResearchMethodId }) => WorkspaceResult<{ flows: InvestigationSummary[]; saved: SavedInvestigation }>;
   saveInvestigationCard: (args: CardSave) => WorkspaceResult<SavedInvestigation>;
   deleteIssueFlow: (args: { id: string }) => WorkspaceResult<InvestigationSummary[]>;
+  getTheme: () => WorkspaceResult<Theme | null>;
+  saveTheme: (args: { theme: Theme }) => WorkspaceResult<Theme>;
   getStrategies: () => WorkspaceResult<StrategyLibrary>;
   addStrategy: (args: { strategy: StrategyInput; revision: string | null }) => WorkspaceResult<StrategyLibrary>;
   removeStrategy: (args: { id: string; revision: string | null }) => WorkspaceResult<StrategyLibrary>;

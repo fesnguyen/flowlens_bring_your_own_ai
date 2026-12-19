@@ -2,13 +2,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import { applyCardChanges } from '../shared/card_edit';
 import { initialQuickUnderstandingMethod, isResearchMethod, researchMethods } from '../shared/research_methods';
 import {
-  emptyStrategyLibrary, importStrategy, removeStrategy, strategyIdentity, validateStrategy,
+  emptyStrategyLibrary, importStrategy, removeStrategy, strategyIdentity, validateStrategy, presetStrategies,
   type StrategyCollection, type StrategyLibrary,
 } from '../shared/strategy';
 import { parseInspection, validateInspection } from '../shared/import_inspection';
 import {
   availableInvestigationName, defaultPreference, jsonBytes, maxCardSavePayloadBytes, maxImportPayloadBytes, maxRecordBytes,
-  summarizeInvestigation, validateInstruction, type InvestigationSummary, type InstructionPreference, type SavedInvestigation, type StoredInvestigation,
+  summarizeInvestigation, validateInstruction, type InvestigationSummary, type InstructionPreference, type SavedInvestigation, type StoredInvestigation, type Theme,
 } from '../shared/workspace';
 
 export type RecordValue<T> = { revision: string; data: T };
@@ -56,10 +56,11 @@ async function readInvestigation(store: InvestigationStore, prefix: string, id: 
   try {
     if (saved.data?.id !== id) throw new Error('Stored ID mismatch');
     validateInspection(saved.data.report);
-    const { report, strategyId = report.strategyId, method, importedAt } = saved.data;
+    const { report, strategyId = report.strategyId, strategyName, method, importedAt } = saved.data;
     return {
       id, report, revision: saved.revision,
       ...(strategyId && { strategyId }),
+      ...(strategyName && { strategyName }),
       ...(method !== undefined && { method }),
       ...(importedAt !== undefined && { importedAt }),
     };
@@ -114,6 +115,22 @@ export function investigationStorage(store: InvestigationStore) {
   return {
     getStrategies,
 
+    async getTheme(scope: UserScope): Promise<Theme | null> {
+      const saved = await store.get<{ theme: Theme }>(`theme:${identity(scope.tenant, scope.accountId)}`);
+      return saved?.data.theme === 'light' || saved?.data.theme === 'dark' ? saved.data.theme : null;
+    },
+
+    async saveTheme(scope: UserScope, theme: unknown): Promise<Theme> {
+      if (theme !== 'light' && theme !== 'dark') throw new WorkspaceError('Choose a valid appearance.');
+      const key = `theme:${identity(scope.tenant, scope.accountId)}`;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        const current = await store.get<{ theme: Theme }>(key);
+        if (current?.data.theme === theme) return theme;
+        if (await store.commit(key, current?.revision ?? null, [{ key, value: record({ theme }) }])) return theme;
+      }
+      throw new WorkspaceError('Appearance changed in another tab. Try again.');
+    },
+
     addStrategy(scope: UserScope, input: unknown, expected: string | null) {
       let strategy;
       try {
@@ -141,7 +158,7 @@ export function investigationStorage(store: InvestigationStore) {
       return readInvestigation(store, issuePrefix(scope), id);
     },
 
-    async import(scope: IssueScope, text: unknown, method?: unknown) {
+    async import(scope: IssueScope, text: unknown, method?: unknown, user?: UserScope) {
       if (method !== undefined && !isResearchMethod(method)) throw new WorkspaceError('Choose a valid research method.');
       if (typeof text !== 'string' || jsonBytes({ text, method }) > maxImportPayloadBytes) {
         throw new WorkspaceError('The import exceeds the 450 KB request limit. Reduce the report size.');
@@ -154,6 +171,12 @@ export function investigationStorage(store: InvestigationStore) {
         throw error;
       }
 
+      const attribution = report.strategyId ?? method;
+      // Snapshot the name, not the private instructions or a permanent color.
+      const preset = presetStrategies.find(item => item.id === attribution);
+      const library = !preset && user && attribution ? await getStrategies(user) : undefined;
+      const strategyName = preset?.name ?? [...(library?.strategies ?? []), ...(library?.removedStrategies ?? [])]
+        .find(item => item.id === attribution)?.name;
       const prefix = issuePrefix(scope);
       const id = randomUUID();
       const importedAt = new Date().toISOString();
@@ -164,6 +187,7 @@ export function investigationStorage(store: InvestigationStore) {
         const saved: StoredInvestigation = {
           id,
           ...(report.strategyId ? { strategyId: report.strategyId } : method ? { method } : {}),
+          ...(strategyName && { strategyName }),
           importedAt,
           report: { ...report, investigation: { ...report.investigation, name } },
         };

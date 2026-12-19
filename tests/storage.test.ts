@@ -340,3 +340,38 @@ test('removing the projected legacy strategy retains its original instructions f
   assert.deepEqual(next.strategies, []);
   assert.deepEqual(next.removedStrategies, library.strategies);
 });
+
+test('appearance preference is private, persists across issue contexts and rejects invalid values', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const other = { ...user, accountId: 'other-account' };
+  assert.equal(await service.getTheme(user), null);
+  assert.equal(await service.saveTheme(user, 'dark'), 'dark');
+  assert.equal(await investigationStorage(store).getTheme(user), 'dark');
+  assert.equal(await service.getTheme(other), null);
+  assert.equal(await service.getTheme({ ...user, tenant: 'different-site' }), null);
+  await assert.rejects(service.saveTheme(user, 'invalid'), /valid appearance/);
+  assert.equal(await service.getTheme(user), 'dark');
+  const resolver = workspaceResolver(store, { issue: async () => { throw new Error('No issue request expected'); } });
+  assert.deepEqual(await resolver.getTheme({ cloudId: user.tenant, accountId: user.accountId }), { ok: true, value: 'dark' });
+  assert.deepEqual(await resolver.saveTheme({ cloudId: user.tenant, accountId: user.accountId, extension: { issue: { id: '202' } } }, 'light'), { ok: true, value: 'light' });
+  assert.equal(await service.getTheme(user), 'light');
+  assert.equal((await resolver.getTheme({ cloudId: user.tenant })).ok, false);
+});
+
+test('report strategy name is captured on import and survives removal without modifying report JSON', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const library = await service.addStrategy(user, { name: 'Legacy debugging', instructions: 'Investigate the behavior.' }, null);
+  const strategy = library.strategies[0];
+  const input = { ...analysis(), strategyId: strategy.id };
+  const imported = await service.import(issue, JSON.stringify(input), undefined, user);
+  assert.equal(imported.saved.strategyName, strategy.name);
+  assert.equal(imported.flows[0].strategyName, strategy.name);
+  await service.removeStrategy(user, strategy.id, library.revision);
+  assert.equal((await service.list(issue))[0].strategyName, strategy.name);
+  const saved = await service.get(issue, imported.saved.id);
+  assert.equal(saved.strategyName, strategy.name);
+  assert.deepEqual(saved.report, input);
+  assert.equal(saved.revision, imported.saved.revision);
+});

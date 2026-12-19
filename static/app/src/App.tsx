@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle, ArrowDownToLine, Check, Copy, GitBranch, GitFork, LoaderCircle, Trash2, Upload, X,
+  AlertCircle, ArrowDownToLine, Check, ChevronDown, ChevronRight, Copy, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Settings2, Sparkles, Sun, Trash2, Upload, X,
 } from 'lucide-react';
 import { defaultResearchMethod } from '../../../shared/research_methods';
 import { activePresetStrategies, presetStrategies, type PromptStrategy } from '../../../shared/strategy';
@@ -9,15 +9,18 @@ import { InvestigationExplorer } from './InvestigationExplorer';
 import { importDate, StrategyBuilderPanel, StrategyLabel, StrategyLibraryPanel } from './StrategyControls';
 import { useInspectionActions, type InspectionAction } from './useInspectionActions';
 import { useWorkspace } from './useWorkspace';
+import { useTheme } from './useTheme';
+import { Popover } from './Popover';
 
 const inspectionActions = [
-  { action: 'copy', label: 'Copy Investigation Prompt', compact: 'Copy prompt', busy: 'Copying…', icon: Copy },
-  { action: 'export', label: 'Export Package', compact: 'Export package', busy: 'Exporting…', icon: ArrowDownToLine },
+  { action: 'copy', label: 'Copy Investigation Prompt', compact: 'Copy Prompt', busy: 'Copying…', icon: Copy },
+  { action: 'export', label: 'Export Package', compact: 'Export', busy: 'Exporting…', icon: ArrowDownToLine },
 ] as const;
 
-function InvestigationRow({ flow, strategies, checked, disabled, onToggle, onRemove }: {
+function InvestigationRow({ flow, strategies, history, checked, disabled, onToggle, onRemove }: {
   flow: InvestigationSummary;
   strategies: PromptStrategy[];
+  history: PromptStrategy[];
   checked: boolean;
   disabled: boolean;
   onToggle: () => void;
@@ -33,12 +36,15 @@ function InvestigationRow({ flow, strategies, checked, disabled, onToggle, onRem
         <input type="checkbox" checked={checked} onChange={onToggle} disabled={disabled} />
         <span className="investigation-label">
           <strong>{flow.name}</strong>
-          <StrategyLabel id={flow.strategyId ?? flow.method} strategies={strategies} />
+          <StrategyLabel id={flow.strategyId ?? flow.method} strategies={strategies} history={history} name={flow.strategyName} showMissing />
           <small>{date}</small>
         </span>
       </label>
-      <button className="button icon-button button-quiet" type="button" aria-label={'Remove ' + flow.name}
-        disabled={disabled} onClick={onRemove}><Trash2 size={15} aria-hidden="true" /></button>
+      <Popover label={'Actions for ' + flow.name} disabled={disabled} className="row-actions" trigger={<MoreHorizontal size={16} aria-hidden="true" />}>
+        {close => <button className="menu-action menu-danger" type="button" onClick={() => { close(); onRemove(); }}>
+          <Trash2 size={16} aria-hidden="true" /> Remove
+        </button>}
+      </Popover>
     </li>
   );
 }
@@ -61,6 +67,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 export default function App() {
   const preview = window.self === window.top;
   const workspace = useWorkspace(preview);
+  const appearance = useTheme(preview);
   const { loading, listError, issueKey, details, selected, flows, library, mutation } = workspace;
   const { busy, feedback, run, dismissFeedback } = useInspectionActions();
   const [strategyId, setStrategyId] = useState<string>(defaultResearchMethod);
@@ -127,42 +134,71 @@ export default function App() {
           {preview && <span className="sample-label">Preview</span>}
         </div>
         <label className="method-picker">
-          Strategy
-          <select value={strategy.id} disabled={Boolean(busy)} onChange={event => setStrategyId(event.currentTarget.value)}>
-            <optgroup label="Presets">{activePresetStrategies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>
-            {!!customStrategies.length && <optgroup label="My strategies">
-              {customStrategies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </optgroup>}
-          </select>
+          <span>Strategy</span>
+          <span className="strategy-select">
+            <StrategyLabel id={strategy.id} strategies={availableStrategies} />
+            <ChevronDown size={16} aria-hidden="true" />
+            <select aria-label="Strategy" title={strategy.name} value={strategy.id} disabled={Boolean(busy)}
+              onChange={event => setStrategyId(event.currentTarget.value)}>
+              <optgroup label="Presets">{activePresetStrategies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>
+              {!!customStrategies.length && <optgroup label="My strategies">
+                {customStrategies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </optgroup>}
+            </select>
+          </span>
         </label>
         <div className="header-actions" aria-label="Investigation actions">
           {inspectionActions.map(({ action, label, compact, busy: busyLabel, icon: Icon }) => (
-            <button key={action} type="button" className="button button-quiet" aria-label={label}
+            <button key={action} type="button" className="button button-quiet secondary-action" aria-label={label} title={label}
               disabled={!canInspect} onClick={event => prepare(action, event.currentTarget)}>
-              <Icon size={15} aria-hidden="true" />
-              {busy === action ? busyLabel : <><span className="full-label">{label}</span><span className="short-label">{compact}</span></>}
+              <Icon size={16} aria-hidden="true" />
+              <span className="action-label">{busy === action ? busyLabel : compact}</span>
             </button>
           ))}
-          <button type="button" className="button button-quiet" aria-expanded={showBuilder}
-            disabled={Boolean(busy)} onClick={event => {
+          <button type="button" className="button button-quiet secondary-action" aria-expanded={showBuilder}
+            aria-label="Strategy Builder" title="Strategy Builder" disabled={Boolean(busy)} onClick={event => {
               actionTrigger.current = event.currentTarget;
               setShowBuilder(open => !open);
-            }}>Strategy Builder</button>
-          <button type="button" className="button button-primary" disabled={!canImport} onClick={() => importInput.current?.click()}>
-            <Upload size={15} aria-hidden="true" /> {mutation === 'import' ? 'Saving…' : 'Import JSON'}
+            }}><Sparkles size={16} aria-hidden="true" /><span className="action-label">Builder</span></button>
+          <button type="button" className="button button-primary import-action" disabled={!canImport} onClick={() => importInput.current?.click()}>
+            <Upload size={16} aria-hidden="true" /> {mutation === 'import' ? 'Saving…' : 'Import JSON'}
           </button>
+          <button type="button" className="button button-quiet secondary-action" aria-expanded={showLibrary}
+            title="Manage Strategies" aria-label="Manage Strategies" onClick={() => setShowLibrary(open => !open)}>
+            <Settings2 size={16} aria-hidden="true" /><span className="action-label">Manage Strategies</span>
+          </button>
+          <Popover label="More actions and appearance" className="header-menu" trigger={<MoreHorizontal size={18} aria-hidden="true" />}>
+            {close => <>
+              <div className="overflow-actions">
+                {inspectionActions.map(({ action, label, icon: Icon }) => (
+                  <button key={action} type="button" className="menu-action" disabled={!canInspect}
+                    onClick={event => { prepare(action, event.currentTarget.closest('.popover-anchor')?.querySelector('button') ?? event.currentTarget); close(); }}><Icon size={16} aria-hidden="true" />{label}</button>
+                ))}
+                <button type="button" className="menu-action" disabled={Boolean(busy)} onClick={event => {
+                  actionTrigger.current = event.currentTarget.closest('.popover-anchor')?.querySelector('button') ?? event.currentTarget; setShowBuilder(open => !open); close();
+                }}><Sparkles size={16} aria-hidden="true" />Strategy Builder</button>
+                <button type="button" className="menu-action" onClick={() => { setShowLibrary(open => !open); close(); }}>
+                  <Settings2 size={16} aria-hidden="true" />Manage Strategies</button>
+              </div>
+              <div className="menu-heading">Appearance</div>
+              {(['light', 'dark'] as const).map(theme => {
+                const Icon = theme === 'light' ? Sun : Moon;
+                return <button key={theme} type="button" className="menu-action" aria-pressed={appearance.theme === theme}
+                  disabled={appearance.saving} onClick={() => { void appearance.choose(theme); close(); }}>
+                  <Icon size={16} aria-hidden="true" />{theme === 'light' ? 'Light theme' : 'Dark theme'}
+                  {appearance.theme === theme && <Check size={16} className="menu-check" aria-hidden="true" />}
+                </button>;
+              })}
+            </>}
+          </Popover>
         </div>
-        <div className="instruction-settings">
-          <button type="button" className="button button-quiet" aria-expanded={showLibrary}
-            onClick={() => setShowLibrary(open => !open)}>Manage Strategies</button>
-          {showLibrary && <StrategyLibraryPanel all={[...availableStrategies, ...removedStrategies]} library={library}
-            loading={workspace.libraryLoading}
-            loadError={workspace.libraryError} onReload={workspace.retryLibrary}
-            onAdd={async input => {
-              const id = await workspace.addStrategy(input);
-              if (id) setStrategyId(id);
-            }} onRemove={workspace.removeStrategy} onClose={() => setShowLibrary(false)} />}
-        </div>
+        {showLibrary && <StrategyLibraryPanel all={availableStrategies} library={library}
+          loading={workspace.libraryLoading}
+          loadError={workspace.libraryError} onReload={workspace.retryLibrary}
+          onAdd={async input => {
+            const id = await workspace.addStrategy(input);
+            if (id) setStrategyId(id);
+          }} onRemove={workspace.removeStrategy} onClose={() => setShowLibrary(false)} />}
       </header>
       {showBuilder && <div className="builder-panel">
         <StrategyBuilderPanel flows={flows} strategies={availableStrategies} history={historicalStrategies}
@@ -189,6 +225,11 @@ export default function App() {
         </section>
       )}
 
+      {appearance.error && <div className="feedback feedback-error" role="alert">
+        <AlertCircle size={15} aria-hidden="true" />{appearance.error}
+        <button className="button icon-button button-quiet feedback-dismiss" type="button" aria-label="Dismiss appearance message"
+          onClick={appearance.dismissError}><X size={15} aria-hidden="true" /></button>
+      </div>}
       {workspace.libraryError && issueKey && (
         <div className="feedback feedback-error" role="alert">
           <AlertCircle size={15} aria-hidden="true" />{workspace.libraryError}
@@ -241,7 +282,7 @@ export default function App() {
               <h2 id="empty-heading">Start an investigation</h2>
               <p>Give your AI the Jira issue context, then import its analysis to explore execution paths and potential impact.</p>
               <div className="empty-actions">
-                <button type="button" className="button button-primary" disabled={!canInspect}
+                <button type="button" className="button" disabled={!canInspect}
                   onClick={event => prepare('copy', event.currentTarget)}><Copy size={15} aria-hidden="true" /> Copy prompt</button>
                 <button type="button" className="button" disabled={!canImport}
                   onClick={() => importInput.current?.click()}><Upload size={15} aria-hidden="true" /> Import JSON</button>
@@ -250,15 +291,16 @@ export default function App() {
           ) : (
             <div className="workspace">
               <aside className="flow-selector" aria-label="Saved investigations">
-                <div className="flow-sidebar-heading"><h2>Saved investigations</h2><span>{flows.length}</span></div>
+                <div className="flow-sidebar-heading"><h2>Saved Investigations</h2><span>{flows.length}</span></div>
                 <button type="button" className="button sidebar-toggle" aria-controls="saved-investigation-list"
                   aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(open => !open)}>
-                  Saved investigations ({flows.length})
+                  {sidebarOpen ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                  Saved Investigations <span>{flows.length}</span>
                 </button>
                 <div id="saved-investigation-list" className={'sidebar-body' + (sidebarOpen ? ' sidebar-open' : '')}>
                   <ul className="flow-list">
                     {flows.map(flow => (
-                      <InvestigationRow key={flow.id} flow={flow} strategies={historicalStrategies} checked={selected.includes(flow.id)}
+                      <InvestigationRow key={flow.id} flow={flow} strategies={availableStrategies} history={historicalStrategies} checked={selected.includes(flow.id)}
                         disabled={Boolean(mutation)} onToggle={() => {
                           if (!selected.includes(flow.id) || confirmDiscard(flow.id)) {
                             dirtyReports.current.delete(flow.id);
@@ -299,7 +341,7 @@ export default function App() {
                 {flows.filter(flow => selected.includes(flow.id)).map(flow => {
                   const detail = details[flow.id];
                   if (detail?.saved) return (
-                    <InvestigationExplorer key={flow.id} saved={detail.saved} disabled={Boolean(mutation)} expansion={expansion}
+                    <InvestigationExplorer key={flow.id} saved={detail.saved} strategies={availableStrategies} history={historicalStrategies} attribution={flow} disabled={Boolean(mutation)} expansion={expansion}
                       onSave={workspace.saveCard} onRefresh={() => workspace.loadFlow(flow.id, true)}
                       onDirty={dirty => {
                         if (dirty) dirtyReports.current.add(flow.id);

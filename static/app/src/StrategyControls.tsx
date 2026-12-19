@@ -1,22 +1,29 @@
 import { useRef, useState } from 'react';
-import { Copy, Download, Upload, X } from 'lucide-react';
+import { Copy, Download, Link2Off, Upload, X } from 'lucide-react';
 import { isResearchMethod } from '../../../shared/research_methods';
 import {
   maxStrategyFileBytes, parseStrategy, type PromptStrategy, type StrategyInput, type StrategyLibrary,
 } from '../../../shared/strategy';
 import type { InvestigationSummary } from '../../../shared/workspace';
 
-export const importDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+export const importDate = { format: (date: Date) => dateFormat.format(date) + ' · ' + timeFormat.format(date) };
 
-export function StrategyLabel({ id, strategies }: { id?: string; strategies: PromptStrategy[] }) {
-  const name = strategies.find(strategy => strategy.id === id)?.name ??
-    (id?.startsWith('custom:') ? 'Custom strategy' : 'Unknown strategy');
-  let hash = 0;
-  for (const character of id ?? '') hash = (Math.imul(hash, 31) + character.charCodeAt(0)) | 0;
-  const hue = (hash >>> 0) % 360;
-  return <span className="strategy-label" style={id ? {
-    backgroundColor: `hsl(${hue} 55% 91%)`, color: `hsl(${hue} 44% 25%)`,
-  } : undefined}>{name}</span>;
+export function StrategyLabel({ id, strategies, history = strategies, name, showMissing = false }: {
+  id?: string;
+  strategies: PromptStrategy[];
+  history?: PromptStrategy[];
+  name?: string;
+  showMissing?: boolean;
+}) {
+  const index = strategies.findIndex(strategy => strategy.id === id);
+  const label = (index >= 0 ? strategies[index]?.name : undefined) ??
+    name ?? history.find(strategy => strategy.id === id)?.name ?? 'Unknown strategy';
+  return <span className="strategy-attribution">
+    <span className="strategy-label" data-palette={index < 0 ? 'unavailable' : index % 5} title={label}>{label}</span>
+    {showMissing && index < 0 && <span className="strategy-missing"><Link2Off size={13} aria-hidden="true" /> Not found strategy</span>}
+  </span>;
 }
 
 function downloadStrategy(strategy: PromptStrategy) {
@@ -96,12 +103,10 @@ export function StrategyLibraryPanel({ all, library, loading, loadError, onReloa
     {message && !message.error && <p role="status">{message.text}</p>}
     <ul className="strategy-list">
       {all.map(strategy => {
-        const removed = library?.removedStrategies.some(item => item.id === strategy.id);
         return <li key={strategy.id}>
           <button type="button" className="button button-quiet" aria-expanded={viewed?.id === strategy.id}
             onClick={() => setViewId(viewed?.id === strategy.id ? undefined : strategy.id)}>
             <StrategyLabel id={strategy.id} strategies={all} />
-            {removed && <small>Removed</small>}
           </button>
           {viewed?.id === strategy.id && <div className="strategy-details">
             <textarea readOnly rows={7} aria-label={strategy.name + ' instructions'} value={strategy.instructions} />
@@ -109,11 +114,11 @@ export function StrategyLibraryPanel({ all, library, loading, loadError, onReloa
               <button type="button" className="button" onClick={() => downloadStrategy(strategy)}>
                 <Download size={15} aria-hidden="true" /> Download JSON
               </button>
-              {!removed && <button type="button" className="button button-danger" disabled={saving || loading} onClick={() => {
+              <button type="button" className="button button-danger" disabled={saving || loading} onClick={() => {
                 if (window.confirm('Remove ' + strategy.name + ' from your strategy selector?')) {
                   void change(() => onRemove(strategy.id), 'Strategy removed.');
                 }
-              }}>Remove</button>}
+              }}>Remove</button>
             </div>}
           </div>}
         </li>;
@@ -135,7 +140,7 @@ export function StrategyBuilderPanel({ flows, strategies, history, busy, preview
   const [startingId, setStartingId] = useState('');
   const [reportId, setReportId] = useState('');
   const report = flows.find(flow => flow.id === reportId);
-  const original = history.find(strategy => strategy.id === report?.strategyId);
+  const original = history.find(strategy => strategy.id === (report?.strategyId ?? report?.method));
 
   return <section className="instruction-panel strategy-panel" aria-label="Strategy builder">
     <div className="panel-heading">
@@ -162,7 +167,7 @@ export function StrategyBuilderPanel({ flows, strategies, history, busy, preview
           {flow.name}{flow.importedAt && Number.isFinite(Date.parse(flow.importedAt)) ? ' · ' + importDate.format(new Date(flow.importedAt)) : ''}
         </option>)}
       </select>
-      {report && <p role="status">{original ? <>Original strategy <StrategyLabel id={original.id} strategies={history} /></> :
+      {report && <p role="status">{original ? <>Original strategy <StrategyLabel id={original.id} strategies={strategies} history={history} name={report.strategyName} showMissing /></> :
         'Original strategy unavailable. You can continue with the report or add a starting strategy.'}</p>}
       <button type="submit" className="button button-primary" disabled={busy}>
         <Copy size={15} aria-hidden="true" /> {busy ? 'Preparing…' : 'Copy Strategy Builder Prompt'}

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Pencil } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, Network, Pencil, Target } from 'lucide-react';
 import type { Investigation, InvestigationNode } from '../../../shared/inspection';
-import type { SavedInvestigation } from '../../../shared/workspace';
+import type { InvestigationSummary, SavedInvestigation } from '../../../shared/workspace';
 import { CardEditor, type SaveCard } from './CardEditor';
 import { CardContent } from './CardContent';
 import { Markdown } from './Markdown';
+import { StrategyLabel } from './StrategyControls';
+import type { PromptStrategy } from '../../../shared/strategy';
 import { explorerSections, impactTargets } from './inspection/flow_collection';
 
-const categoryNames = { primary: 'Primary', influencing: 'Influencing', knowledge: 'Knowledge' };
 type Group = 'influencing' | 'knowledge';
 
 function occurrence(primary: string, node: string) {
@@ -56,8 +57,11 @@ function Summary({ report }: { report: Investigation }) {
   );
 }
 
-export function InvestigationExplorer({ saved, disabled, expansion, onDirty, onSave, onRefresh }: {
+export function InvestigationExplorer({ saved, strategies, history, attribution, disabled, expansion, onDirty, onSave, onRefresh }: {
   saved: SavedInvestigation;
+  strategies: PromptStrategy[];
+  history: PromptStrategy[];
+  attribution: InvestigationSummary;
   disabled: boolean;
   expansion?: { open: boolean };
   onDirty: (dirty: boolean) => void;
@@ -132,7 +136,6 @@ export function InvestigationExplorer({ saved, disabled, expansion, onDirty, onS
             if (!bodyOpen) setActiveImpact(node.id);
             toggle(bodyKey);
           }}>
-            <span className="card-category">{categoryNames[node.kind]}</span>
             <strong><Markdown text={node.title} inline /></strong>
           </Toggle>
           {impacted.has(node.id) && <span className="impact-label">Potential impact</span>}
@@ -143,9 +146,9 @@ export function InvestigationExplorer({ saved, disabled, expansion, onDirty, onS
               onDirty(false);
               setExpanded(current => ({ ...current, [bodyKey]: true }));
               setEditing(key);
-            }}><Pencil size={14} aria-hidden="true" /> Edit</button>
+            }} title={'Edit ' + node.title}><Pencil size={16} aria-hidden="true" /></button>
         </div>
-        {node.subheader && !bodyOpen && <p className="card-description"><Markdown text={node.subheader} inline /></p>}
+        {node.subheader && <p className="card-description"><Markdown text={node.subheader} inline /></p>}
         <div hidden={!bodyOpen} className="node-card-body">
           {(bodyOpen || editingThis) && <CardContent node={node} report={report} onSelect={id => {
             setActiveImpact(node.id);
@@ -167,11 +170,12 @@ export function InvestigationExplorer({ saved, disabled, expansion, onDirty, onS
   function group(primary: string, kind: Group, nodes: InvestigationNode[]) {
     if (!nodes.length) return null;
     const key = groupKey(primary, kind);
-    const groupOpen = open(key, true);
+    const groupOpen = open(key);
     return (
       <section className={'node-group group-' + kind}>
-        <Toggle open={groupOpen} onToggle={() => toggle(key, true)}>
-          <strong>{kind === 'influencing' ? 'Influencing implementation' : 'Technical knowledge'}</strong>
+        <Toggle open={groupOpen} onToggle={() => toggle(key)}>
+          {kind === 'influencing' ? <Network className="category-icon" size={16} aria-hidden="true" /> : <BookOpen className="category-icon" size={16} aria-hidden="true" />}
+          <strong>{kind === 'influencing' ? 'Influencing Nodes' : 'Knowledge Nodes'}</strong>
           <span className="group-count" aria-label={nodes.length + ' nodes'}>{nodes.length}</span>
         </Toggle>
         <div className="group-cards" hidden={!groupOpen}>{nodes.map(node => card(node, primary))}</div>
@@ -186,6 +190,10 @@ export function InvestigationExplorer({ saved, disabled, expansion, onDirty, onS
         <h2>
           <Toggle open={reportOpen} onToggle={() => toggle('report', true)}>{report.investigation.name}</Toggle>
         </h2>
+        <div className="report-attribution">
+          <StrategyLabel id={attribution.strategyId ?? attribution.method ?? saved.report.strategyId} strategies={strategies}
+            history={history} name={attribution.strategyName ?? saved.strategyName} showMissing />
+        </div>
       </header>
       <div className="investigation-body" hidden={!reportOpen}>
         <Summary report={report} />
@@ -196,11 +204,13 @@ export function InvestigationExplorer({ saved, disabled, expansion, onDirty, onS
             <section key={primary.id} className="primary-section">
               <div className="primary-heading">
                 <Toggle name={'Target section for ' + primary.title} open={sectionOpen} onToggle={() => toggle(key, true)}>
-                  <span className="sr-only">Target section for </span>{primary.title}
+                  <Target className="category-icon" size={16} aria-hidden="true" />
+                  <strong>Primary Nodes{sections.length > 1 ? ' · ' + primary.title : ''}</strong>
+                  <span className="group-count" aria-label="1 node">1</span>
                 </Toggle>
               </div>
-              <div className="primary-body" hidden={!sectionOpen}>
-                {card(primary, primary.id, true)}
+              <div className="primary-body">
+                <div className="primary-cards" hidden={!sectionOpen}>{card(primary, primary.id, true)}</div>
                 {group(primary.id, 'influencing', influencing)}
                 {group(primary.id, 'knowledge', knowledge)}
               </div>
