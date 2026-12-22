@@ -16,7 +16,7 @@ The Investigation Explorer helps developers understand what determines each Jira
 
 ## Compact workspace mode
 
-Provide a top-header control to minimize and restore FlowLens. In minimized mode show only the logo, name, restore control and compact read-only saved report list. Clicking a report restores the workspace and opens/focuses that report. Preserve selected reports, card expansion and any unsaved drafts while minimized. Hide prompt controls, diagrams and other workspace panels; no report data or preferences are changed. The compact list scrolls when long.
+Provide a top-header control to minimize and restore FlowLens. In minimized mode retain the complete top toolbar (logo, strategy selector, copy/export prompt, report import, strategy management, appearance and restore) above a compact read-only saved report list. Clicking a report restores the workspace and opens/focuses that report. Preserve selected reports, card expansion and any unsaved drafts while minimized. Hide the detailed Explorer and diagrams, not toolbar actions or their feedback and dialogs. The app grows naturally to fit every saved report without an internal report-list scrollbar; no report data or preferences are changed.
 
 ## Self-contained cards
 

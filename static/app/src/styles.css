@@ -140,7 +140,6 @@ button:enabled, select, summary { cursor: pointer; }
 .menu-action:enabled:hover { background: var(--hover); }
 .menu-danger { color: var(--danger); }
 .menu-check { margin-left: auto; color: var(--link); }
-.overflow-actions { display: none; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
 .feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 38px; padding: 5px 16px; background: var(--surface-subtle); border-bottom: 1px solid var(--border); }
 .feedback-success { background: var(--success-bg); color: var(--success); }
 .feedback-error { background: var(--error-bg); color: var(--danger); }
@@ -266,7 +265,6 @@ textarea { min-height: 88px; resize: vertical; }
   .brand { grid-column: 1; grid-row: 1; }
   .header-actions { grid-column: 2; grid-row: 1; border: 0; padding: 0; }
   .header-actions .secondary-action { display: none; }
-  .overflow-actions { display: block; }
   .workspace { grid-template-columns: minmax(0,1fr); }
   .flow-selector, .explorer-workspace { max-height: none; overflow: visible; }
   .flow-selector { padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--border); }
@@ -412,10 +410,16 @@ textarea { min-height: 88px; resize: vertical; }
 .builder-field { display: grid; gap: 5px; min-width: 0; }
 .builder-goal, .builder-wide, .strategy-builder-dialog form > .button-primary { grid-column: 1 / -1; }
 .builder-goal textarea { min-height: 144px; }
-.flowlens-minimized .app-header { display: flex; min-height: 44px; padding: 6px 12px; justify-content: space-between; }
-.flowlens-minimized .brand-mark { width: 28px; height: 28px; }
-.flowlens-minimized .brand h1 { font-size: 17px; }
-.compact-reports { padding: 4px 12px 8px; max-height: min(35vh, 280px); overflow-y: auto; }
+/* Natural content height is important: the Forge issue-panel iframe resizes to its contents. */
+.compact-reports { padding: 4px 12px 8px; }
+.compact-list-error { display: flex; align-items: center; gap: 8px; }
+/* When a toolbar popup is open, reserve temporary space for it in a short issue panel.
+   Avoid viewport-dependent popup limits that would shrink along with the iframe. */
+.flowlens-minimized:has(.strategy-picker-menu, .header-menu .popover) { min-height: 440px; }
+.flowlens-minimized .strategy-picker-menu { max-height: 300px; }
+.flowlens-minimized:has(.strategy-library) { min-height: 660px; }
+.flowlens-minimized .strategy-library { max-height: 520px; }
+.flowlens-minimized:has(.strategy-builder-dialog[open]) { min-height: 660px; }
 .compact-reports > p { color: var(--muted); padding: 7px 0; }
 .compact-report-list { list-style: none; padding: 0; margin: 0; }
 .compact-report-list > li + li { border-top: 1px solid var(--border); }
@@ -431,14 +435,15 @@ textarea { min-height: 88px; resize: vertical; }
   .prompt-actions .secondary-action { width: 34px; padding: 0; }
 }
 @container (max-width: 799px) {
-  .app-header { grid-template-columns: minmax(0,1fr) auto auto; }
+  .app-header { grid-template-columns: minmax(0,1fr) auto auto auto; }
   .header-actions { display: contents; }
   .prompt-actions { grid-column: 1 / -1; grid-row: 2; padding: 0; border: 0; margin: 0; }
   .prompt-actions .strategy-picker { flex: 1; width: auto; }
   .prompt-actions .secondary-action { display: inline-flex; }
   .header-actions .import-action { grid-column: 2; grid-row: 1; }
-  .header-actions .header-menu { grid-column: 3; grid-row: 1; }
-  .app-header > .minimize-toggle { grid-column: 3; grid-row: 2; justify-self: end; }
+  .header-actions .manage-action { display: inline-flex; grid-column: 3; grid-row: 1; }
+  .header-actions .header-menu { grid-column: 4; grid-row: 1; }
+  .app-header > .minimize-toggle { grid-column: 4; grid-row: 2; justify-self: end; }
   .prompt-actions { padding-right: 38px; }
   .strategy-builder-dialog { width: calc(100% - 16px); max-width: calc(100% - 16px); inset: 8px 8px auto auto; max-height: calc(100dvh - 16px); }
   .strategy-builder-dialog form { grid-template-columns: 1fr; }

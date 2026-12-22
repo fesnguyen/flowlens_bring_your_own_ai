@@ -103,11 +103,11 @@ export default function App() {
   const canImport = Boolean(issueKey && !loading && !mutation && !pendingImport);
 
   useEffect(() => {
-    if (feedback?.prompt && !showBuilder && !minimized) {
+    if (feedback?.prompt && !showBuilder) {
       promptField.current?.focus();
       promptField.current?.select();
     }
-  }, [feedback?.prompt, showBuilder, minimized]);
+  }, [feedback?.prompt, showBuilder]);
 
   useEffect(() => {
     if (minimized || !compactTarget) return;
@@ -153,10 +153,10 @@ export default function App() {
         <div className="brand">
           <span className="brand-mark"><GitFork size={19} aria-hidden="true" /></span>
           <h1>FlowLens</h1>
-          {!minimized && issueKey && <span className="issue-key">{issueKey}</span>}
-          {!minimized && preview && <span className="sample-label">Preview</span>}
+          {issueKey && <span className="issue-key">{issueKey}</span>}
+          {preview && <span className="sample-label">Preview</span>}
         </div>
-        {!minimized && <div className="header-actions" aria-label="Investigation actions">
+        <div className="header-actions" aria-label="Investigation actions">
           <div className="prompt-actions">
             <StrategyPicker strategies={availableStrategies} value={strategy.id} disabled={Boolean(busy)} onChange={setStrategyId} />
           {inspectionActions.map(({ action, label, compact, busy: busyLabel, icon: Icon }) => (
@@ -170,16 +170,12 @@ export default function App() {
           <button type="button" className="button button-primary import-action" disabled={!canImport} onClick={() => importInput.current?.click()}>
             <Upload size={16} aria-hidden="true" /> {mutation === 'import' ? 'Saving…' : 'Import JSON'}
           </button>
-          <button type="button" className="button button-quiet secondary-action" aria-expanded={showLibrary}
+          <button type="button" className="button button-quiet secondary-action manage-action" aria-expanded={showLibrary}
             title="Manage Strategies" aria-label="Manage Strategies" onClick={() => setShowLibrary(open => !open)}>
             <Settings2 size={16} aria-hidden="true" /><span className="action-label">Manage Strategies</span>
           </button>
           <Popover label="More actions and appearance" className="header-menu" trigger={<MoreHorizontal size={18} aria-hidden="true" />}>
             {close => <>
-              <div className="overflow-actions">
-                <button type="button" className="menu-action" onClick={() => { setShowLibrary(open => !open); close(); }}>
-                  <Settings2 size={16} aria-hidden="true" />Manage Strategies</button>
-              </div>
               <div className="menu-heading">Appearance</div>
               {(['light', 'dark'] as const).map(theme => {
                 const Icon = theme === 'light' ? Sun : Moon;
@@ -191,7 +187,7 @@ export default function App() {
               })}
             </>}
           </Popover>
-        </div>}
+        </div>
         <button type="button" className="button button-quiet icon-button minimize-toggle"
           aria-label={minimized ? 'Expand FlowLens' : 'Minimize FlowLens'} title={minimized ? 'Expand FlowLens' : 'Minimize FlowLens'}
           aria-expanded={!minimized} aria-controls="flowlens-workspace" disabled={Boolean(busy || mutation || pendingImport)}
@@ -199,7 +195,7 @@ export default function App() {
             if (!minimized) { setShowLibrary(false); setShowDiagrams(false); }
             setMinimized(value => !value);
           }}>{minimized ? <ChevronsUpDown size={18} aria-hidden="true" /> : <ChevronsDownUp size={18} aria-hidden="true" />}</button>
-        {!minimized && showLibrary && <StrategyLibraryPanel all={availableStrategies} library={library}
+        {showLibrary && <StrategyLibraryPanel all={availableStrategies} library={library}
           builderBusy={Boolean(busy)} onOpenBuilder={button => {
             actionTrigger.current = button;
             dismissFeedback();
@@ -212,26 +208,6 @@ export default function App() {
             if (id) setStrategyId(id);
           }} onRemove={workspace.removeStrategy} onClose={() => setShowLibrary(false)} />}
       </header>
-      {minimized && <section className="compact-reports" aria-label="Saved reports">
-        {loading ? <p role="status">Loading reports…</p> : listError ? <p role="alert">{listError}</p>
-          : !flows.length ? <p>No reports yet.</p> : <ul className="compact-report-list">
-          {flows.map(flow => <li key={flow.id}>
-            <button type="button" className="compact-report" onClick={() => {
-              if (!selected.includes(flow.id)) workspace.toggleFlow(flow.id);
-              setCompactTarget(flow.id);
-              setMinimized(false);
-            }}>
-              <span className="compact-report-name">{flow.name}</span>
-              <StrategyLabel id={flow.strategyId ?? flow.method} strategies={availableStrategies}
-                history={historicalStrategies} name={flow.strategyName} />
-              <small>{flow.importedAt && Number.isFinite(Date.parse(flow.importedAt))
-                ? importDate.format(new Date(flow.importedAt)) : 'Unknown import date'}</small>
-              <ChevronRight size={15} aria-hidden="true" />
-            </button>
-          </li>)}
-        </ul>}
-      </section>}
-      <div id="flowlens-workspace" hidden={minimized}>
       {showBuilder && <StrategyBuilderPanel flows={flows} strategies={availableStrategies} history={historicalStrategies}
           busy={Boolean(busy)} preview={preview} feedback={feedback}
           onClose={() => setShowBuilder(false)}
@@ -303,6 +279,26 @@ export default function App() {
         </div>
       )}
 
+      {minimized && <section className="compact-reports" aria-label="Saved reports">
+        {loading ? <p role="status">Loading reports…</p> : listError ? <div role="alert" className="compact-list-error"><p>{listError}</p><button type="button" className="button" onClick={() => void workspace.reload()}>Try again</button></div>
+          : !flows.length ? <p>No reports yet.</p> : <ul className="compact-report-list">
+          {flows.map(flow => <li key={flow.id}>
+            <button type="button" className="compact-report" onClick={() => {
+              if (!selected.includes(flow.id)) workspace.toggleFlow(flow.id);
+              setCompactTarget(flow.id);
+              setMinimized(false);
+            }}>
+              <span className="compact-report-name">{flow.name}</span>
+              <StrategyLabel id={flow.strategyId ?? flow.method} strategies={availableStrategies}
+                history={historicalStrategies} name={flow.strategyName} />
+              <small>{flow.importedAt && Number.isFinite(Date.parse(flow.importedAt))
+                ? importDate.format(new Date(flow.importedAt)) : 'Unknown import date'}</small>
+              <ChevronRight size={15} aria-hidden="true" />
+            </button>
+          </li>)}
+        </ul>}
+      </section>}
+      <div id="flowlens-workspace" hidden={minimized}>
       {/* Use the empty state only after the resolver has confirmed the issue has no saved investigations. */}
       {loading ? <LoadingState message="Loading saved investigations…" />
         : listError ? <ErrorState message={listError} onRetry={() => void workspace.reload()} />

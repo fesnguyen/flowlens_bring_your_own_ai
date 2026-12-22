@@ -37,7 +37,7 @@ Render summary, diagnostics, and remaining questions when supplied. Apply distin
 
 ## Minimized workspace
 
-The header minimize/restore control toggles transient UI state. Hide the full Explorer and toolbar without unmounting report cards, so selection, expansion, and unsaved drafts are retained. Close the strategy library and reference dialog when minimizing. Disable minimization during a pending import or save/prompt operation. Display a compact list of saved report names and available attribution; selecting a row restores the full workspace, selects the report if needed and focuses its section when loaded. Keep the list height bounded and independently scrollable.
+The header minimize/restore control toggles transient UI state. Hide only the full Explorer without unmounting report cards, so selection, expansion, and unsaved drafts are retained. Close the strategy library and reference dialog when minimizing. Disable minimization during a pending import or save/prompt operation. Display a compact list of saved report names and available attribution; selecting a row restores the full workspace, selects the report if needed and focuses its section when loaded. Keep the same responsive toolbar in both modes, and render import confirmation, action feedback and Strategy Builder outside the hidden Explorer. Let the compact list determine the natural panel height, without any viewport-relative maximum or internal scrollbar. Reserve temporary space for open toolbar overlays in a short panel.
 
 ## Expansion and card editing
 
