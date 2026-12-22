@@ -85,7 +85,7 @@ export function workspaceResolver(store: InvestigationStore, jira: Pick<JiraInsp
       storage.get(await issueScope(context), savedId(id)), 'Could not load this investigation. Reload the saved investigations and try again.'),
 
     import: (context: ForgeContext, text: unknown, method?: unknown) => result(async () =>
-      storage.import(await issueScope(context), text, method, userScope(context)), 'Could not confirm the import. Reload saved investigations before importing the file again.'),
+      storage.import(await issueScope(context), text, method, userScope(context)), 'Could not confirm the import. Reload saved investigations before importing the file again.', true),
 
     save: (context: ForgeContext, id: unknown, nodeId: unknown, revision: unknown, changes: unknown) => result(async () => {
       if (typeof revision !== 'string' || !uuid.test(revision)) {

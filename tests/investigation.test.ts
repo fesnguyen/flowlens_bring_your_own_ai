@@ -9,6 +9,7 @@ import { explorerSections, impactTargets, referenceDiagramLayout } from '../stat
 import { applyCardChanges } from '../shared/card_edit';
 import { formatMarkdown, renderMarkdown } from '../static/app/src/inspection/markdown';
 import { parseInspection } from '../shared/import_inspection';
+import { nodeToMarkdown, reportToMarkdown } from '../static/app/src/inspection/report_markdown';
 import { buildInspectionPackage } from '../static/app/src/inspection/package_builder';
 
 test('accepts shared nodes, multi-source outputs, technical references and optional findings', () => {
@@ -80,7 +81,7 @@ test('a saved custom instruction extends the foundation identically for Copy and
   assert.match(clipboard, /Produce a downloadable flowlens-investigation\.json with version 2/);
   assert.equal(decoder.decode(packageFiles['instruction.md']), materials.instruction);
   assert.deepEqual(JSON.parse(decoder.decode(packageFiles['flowlens.schema.json'])), schema);
-  assert.equal(JSON.parse(decoder.decode(packageFiles['manifest.json'])).instructionVersion, 3);
+  assert.equal(JSON.parse(decoder.decode(packageFiles['manifest.json'])).instructionVersion, 5);
 });
 
 test('the Explorer groups shared nodes by reference under each target', () => {
@@ -143,4 +144,98 @@ test('reference diagram layout handles isolated targets and many relatives witho
     assert.ok(ys.every(y => y >= 28 && y <= height - 28));
     assert.ok(ys.slice(1).every((y, i) => y - ys[i] >= 64));
   }
+});
+
+test('flexible statements and reserved action blocks validate without changing older report shapes', () => {
+  const report = structuredClone(mockInspection);
+  report.nodes[0].content = [
+    { type: 'risk-to-release', title: 'Release risk', text: 'Verify fallback routing.' },
+    { type: 'action', text: 'Test unplugging the selected device.' },
+    { type: 'action', text: 'Confirm the selected device.', actionStatus: 'done' },
+  ];
+  assert.deepEqual(parseInspection(JSON.stringify(report)), report);
+  const invalid = (block: unknown) => {
+    const next = structuredClone(report);
+    next.nodes[0].content = [block as NonNullable<Investigation['nodes'][number]['content']>[number]];
+    return () => parseInspection(JSON.stringify(next));
+  };
+  assert.throws(invalid({ type: 'finding', text: 'A fact.', actionStatus: 'done' }), /type must equal action/);
+  assert.throws(invalid({ type: 'action', text: '   ' }), /text has an invalid format/);
+  assert.throws(invalid({ type: 'action', text: 'Do the work.', actionStatus: 'unknown' }), /unsupported value/);
+  assert.deepEqual(parseInspection(JSON.stringify(mockInspection)), mockInspection);
+});
+
+test('action transitions and statement edits preserve evidence and do not mutate the source report', () => {
+  const report = structuredClone(mockInspection);
+  report.nodes[0].content = [
+    { type: 'action', text: 'Verify the output.', source: { file: 'audio.ts' }, status: 'hypothesis' },
+    { type: 'finding', text: 'The device is selected.' },
+  ];
+  const done = applyCardChanges(report, 'playback', { actionProgress: { index: 0, status: 'done' } });
+  assert.equal(report.nodes[0].content[0].actionStatus, undefined);
+  assert.equal(done.nodes[0].content?.[0].actionStatus, 'done');
+  assert.equal(done.nodes[0].content?.[0].status, 'hypothesis');
+  const edited = applyCardChanges(done, 'playback', { blocks: [
+    { index: 0, text: 'Verify the output device.' }, { type: 'action', text: 'Test fallback.' },
+  ] });
+  assert.equal(edited.nodes[0].content?.[0].actionStatus, 'done');
+  assert.deepEqual(edited.nodes[0].content?.[0].source, { file: 'audio.ts' });
+  assert.equal(edited.nodes[0].content?.[1].type, 'action');
+  const rejected = applyCardChanges(edited, 'playback', { actionProgress: { index: 0, status: 'rejected' } });
+  assert.equal(rejected.nodes[0].content?.[0].actionStatus, 'rejected');
+  assert.equal(applyCardChanges(rejected, 'playback', { actionProgress: { index: 0, status: 'pending' } }).nodes[0].content?.[0].actionStatus, 'pending');
+  assert.throws(() => applyCardChanges(report, 'playback', { actionProgress: { index: 1, status: 'done' } }), /valid action/);
+  assert.throws(() => applyCardChanges(report, 'playback', { actionProgress: { index: 0, status: 'bogus' } }), /valid action/);
+  assert.throws(() => applyCardChanges(report, 'playback', { actionProgress: { index: 0, status: 'done' }, title: 'Change' }), /valid action/);
+});
+
+test('Markdown copy retains saved card edits, node references, evidence and developer progress', () => {
+  const original = structuredClone(mockInspection);
+  original.nodes[0].content = [
+    { type: 'action', text: 'Confirm route', actionStatus: 'done', source: { file: 'audio/player.ts', startLine: 4 } },
+    { type: 'action', text: 'Reject route', actionStatus: 'rejected' },
+    { type: 'action', text: 'Check next result' },
+    { type: 'code', text: 'const snippet = "```";' },
+  ];
+  original.diagnostics = [{ summary: 'Possible routing issue', nodeIds: ['playback'], status: 'hypothesis', evidence: 'Evidence retained' }];
+  const report = applyCardChanges(original, 'playback', { subheader: 'Edited **description**' });
+  const markdown = reportToMarkdown({ id: 'private-saved-id', revision: 'private-revision', report, strategyName: 'Test strategy' }, 'NEW-1');
+  for (const value of ['NEW-1', 'Test strategy', 'Edited **description**', '- [x] **Action — done**', '- [ ] **Action — rejected**',
+    '- [ ] **Action — pending**', 'const snippet = "```";', 'Evidence retained', 'Remaining questions', 'influences', 'Output routing', 'ID: playback']) {
+    assert.ok(markdown.includes(value), value);
+  }
+  assert.ok(markdown.includes('````\nconst snippet'));
+  assert.equal(markdown.match(/^### Device selection$/gm)?.length, 1);
+  assert.ok(!markdown.includes('private-revision') && !markdown.includes('private-saved-id'));
+  assert.match(nodeToMarkdown(report, report.nodes[0]), /Edited \*\*description\*\*/);
+});
+
+test('removing optional cards keeps required report structure and removes the content from Markdown', () => {
+  const original = structuredClone(mockInspection);
+  original.nodes[0].content = [{ type: 'note', title: 'Removed title', text: 'Removed text' },
+    { type: 'action', text: 'Keep action', actionStatus: 'done' }];
+  original.diagnostics = [{ summary: 'Removed diagnostic' }];
+  let result = applyCardChanges(original, 'playback', { removeCard: ['content', 0] });
+  assert.deepEqual(result.nodes[0].content, [original.nodes[0].content[1]]);
+  assert.equal(original.nodes[0].content.length, 2);
+  for (const [nodeId, path] of [
+    [null, ['diagnostics', 0]], [null, ['remainingQuestions', 0]],
+    ['device', ['executionScenarios']], ['device', ['impacts', 0]], ['routing', ['references', 0]],
+  ] as const) {
+    result = applyCardChanges(result, nodeId, { removeCard: path });
+  }
+  result = applyCardChanges(result, 'playback', { textEdits: [{ path: ['expectedBehavior'], value: null }] });
+  result = applyCardChanges(result, null, { textEdits: [{ path: ['relationships', 0, 'description'], value: null }] });
+  assert.equal(result.diagnostics, undefined);
+  assert.equal(result.remainingQuestions, undefined);
+  assert.equal(result.relationships.length, original.relationships.length);
+  assert.equal(result.relationships[0].description, undefined);
+  assert.deepEqual(result.nodes.map(n => n.id), original.nodes.map(n => n.id));
+  const markdown = reportToMarkdown({ id: 'saved', revision: 'r', report: result });
+  assert.match(markdown, /Keep action/);
+  assert.doesNotMatch(markdown, /Removed title|Removed text|Removed diagnostic|Audio uses the selected device/);
+  for (const [nodeId, path] of [[null, ['nodes', 0]], [null, ['relationships', 0]], ['playback', ['title']], ['playback', ['content', 9]]] as const) {
+    assert.throws(() => applyCardChanges(result, nodeId, { removeCard: path }), /removable card/);
+  }
+  assert.throws(() => applyCardChanges(result, null, { textEdits: [{ path: ['investigation', 'summary'], value: null }] }), /required/);
 });

@@ -6,6 +6,7 @@ import {
   investigationStorage, type InvestigationStore, type RecordChange, type RecordValue,
 } from '../src/investigation_storage';
 import { workspaceResolver } from '../src/workspace_resolver';
+import { nameImportedReport } from '../shared/import_inspection';
 import { mockInspection } from '../static/app/src/mockInspection';
 
 /** Serialize on every read/write to approximate resolver invocations against persisted records. */
@@ -65,6 +66,21 @@ test('a saved report reloads as a single investigation by stable Jira issue ID',
   assert.deepEqual(await reopened.remove(renamedIssue, saved.id), []);
   assert.deepEqual(await reopened.remove(renamedIssue, saved.id), []);
   await assert.rejects(reopened.get(renamedIssue, saved.id), /no longer available/);
+});
+
+test('a chosen import name is trimmed, allocated uniquely, and saved without altering report attribution or content', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const report = { ...analysis(), strategyId: defaultResearchMethod };
+  const renamed = nameImportedReport(report, '  My report  ');
+  assert.deepEqual(renamed, { ...report, investigation: { ...report.investigation, name: 'My report' } });
+  assert.equal(report.investigation.name, 'Audio');
+  assert.throws(() => nameImportedReport(report, '  '), /Enter a report name/);
+  const first = await service.import(issue, JSON.stringify(renamed));
+  const second = await service.import(issue, JSON.stringify(renamed));
+  assert.deepEqual((await service.list(issue)).map(item => item.name), ['My report', 'My report (0)']);
+  assert.deepEqual((await service.get(issue, first.saved.id)).report, renamed);
+  assert.equal(second.saved.report.strategyId, defaultResearchMethod);
 });
 
 test('incompatible stored records remain intact and cannot be read or removed as investigations', async () => {
@@ -374,4 +390,43 @@ test('report strategy name is captured on import and survives removal without mo
   assert.equal(saved.strategyName, strategy.name);
   assert.deepEqual(saved.report, input);
   assert.equal(saved.revision, imported.saved.revision);
+});
+
+test('developer action progress persists in the shared report and rejects stale or invalid updates', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const report = analysis();
+  const device = report.nodes.find(node => node.id === 'device')!;
+  device.content = [{ type: 'action', text: 'Verify fallback output.' }, { type: 'finding', text: 'Output is selected.' }];
+  const { saved } = await service.import(issue, JSON.stringify(report));
+  const done = await service.save(issue, saved.id, 'device', saved.revision, { actionProgress: { index: 0, status: 'done' } });
+  assert.equal(done.report.nodes.find(node => node.id === 'device')?.content?.[0].actionStatus, 'done');
+  await assert.rejects(service.save(issue, saved.id, 'device', saved.revision, { actionProgress: { index: 0, status: 'rejected' } }), /changed in another tab/);
+  await assert.rejects(service.save(issue, saved.id, 'device', done.revision, { actionProgress: { index: 1, status: 'done' } }), /valid action/);
+  assert.deepEqual(await investigationStorage(store).get(issue, saved.id), done);
+});
+
+test('overview and nested text edits persist with unique directory names and preserve immutable metadata', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const input = analysis();
+  input.nodes[0].content = [{ type: 'action', title: 'Original', text: 'Check it', actionStatus: 'done', source: { file: 'test.ts' } }];
+  input.diagnostics = [{ summary: 'Original diagnostic', nodeIds: [input.nodes[0].id], status: 'supported' }];
+  const first = await service.import(issue, JSON.stringify(input));
+  const second = await service.import(issue, JSON.stringify(input));
+  const overview = await service.save(issue, first.saved.id, null, first.saved.revision, { textEdits: [
+    { path: ['investigation','name'], value: 'Changed report' },
+    { path: ['investigation','summary'], value: 'New summary' },
+  ] });
+  assert.deepEqual((await service.list(issue)).map(item => item.name), ['Changed report', 'Audio (0)']);
+  const diagnostic = await service.save(issue, overview.id, null, overview.revision, { textEdits: [{ path: ['diagnostics',0,'summary'], value: 'Edited diagnostic' }] });
+  assert.deepEqual(diagnostic.report.diagnostics?.[0], { summary: 'Edited diagnostic', nodeIds: [input.nodes[0].id], status: 'supported' });
+  const node = await service.save(issue, diagnostic.id, input.nodes[0].id, diagnostic.revision, { textEdits: [
+    { path: ['content',0,'title'], value: 'Changed title' }, { path: ['content',0,'text'], value: 'Changed content' },
+  ] });
+  assert.deepEqual(node.report.nodes[0].content?.[0], { type: 'action', title: 'Changed title', text: 'Changed content', actionStatus: 'done', source: { file: 'test.ts' } });
+  await assert.rejects(service.save(issue, node.id, input.nodes[0].id, node.revision, { textEdits: [{ path: ['content',0,'source'], value: 'fake' }] }), /cannot be edited/);
+  await assert.rejects(service.save(issue, node.id, null, node.revision, { textEdits: [{ path: ['relationships',0,'target'], value: 'other' }] }), /cannot be edited/);
+  const collision = await service.save(issue, second.saved.id, null, second.saved.revision, { textEdits: [{ path: ['investigation','name'], value: 'Changed report' }] });
+  assert.equal(collision.report.investigation.name, 'Changed report (0)');
 });

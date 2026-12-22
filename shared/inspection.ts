@@ -1,11 +1,14 @@
 export type SourceReference = { file: string; symbol?: string; startLine?: number; endLine?: number };
 export type TechnicalReference = { title: string; url: string; context?: string };
 
+export type ActionStatus = 'pending' | 'done' | 'rejected';
+
 export type ContentBlock = {
   type: string;
   text: string;
   title?: string;
   status?: string;
+  actionStatus?: ActionStatus;
   source?: SourceReference;
 };
 

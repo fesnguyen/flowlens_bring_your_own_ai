@@ -4,7 +4,20 @@ FlowLens is an output-centered technical investigation workspace for Jira. It he
 
 Start with the [Project Overview](docs/PROJECT_OVERVIEW.md) and [Features Overview](docs/features/FEATURES_OVERVIEW.md). The [Forge Architecture](docs/FORGE_ARCHITECTURE.md) links to implementation specifications, and the [Development Guide](docs/DEVELOPMENT.md) covers setup and smoke testing.
 
-Choose a preset or import JSON for your own [prompting strategy](docs/features/INVESTIGATION_CONTEXT.md). Use **Copy Strategy Builder Prompt** to collaborate with your AI on a strategy. **Copy Investigation Prompt** and **Export Package** supply the version 2 investigation contract. It saves each imported report to its Jira issue. The [Investigation Explorer specification](docs/features/INVESTIGATION_VISUALIZATION.md) describes the multi-investigation view and editable cards. Custom strategies are read-only and private to the user and site. Removed strategies and earlier preset revisions remain available to historical report lookup. Reports carry a strategy ID so a colleague can resolve it after importing the same strategy JSON. Saved report JSON export is planned.
+## How it works
+
+FlowLens prepares the investigation materials and validates the result. You choose the AI and give it access to the relevant source code; FlowLens does not call an AI service or execute suggested code changes.
+
+1. Select a built-in preset or use **Manage Strategies** → **Import Strategy** to add your own reusable strategy JSON. Open **Strategy Builder** and use **Copy Strategy Builder Prompt** to create or refine a strategy with your AI, optionally referencing a saved report.
+2. Use **Copy Prompt** (Copy Investigation Prompt) to copy the selected strategy, authorized Jira issue context, and the [version 2 report contract](shared/flowlens.schema.json). **Export prompt with attachments** packages the same materials and permitted Jira attachments into a ZIP file.
+3. Run the investigation with your preferred AI, then use **Import Report** to validate the returned JSON and choose a report name. Each confirmed import is saved independently to the current Jira issue.
+4. Select one or more saved reports in the Investigation Explorer. Expand primary nodes (target behaviors), influencing nodes (relevant implementation), and knowledge nodes (technical context). Use **Show diagrams** for optional primary-centered reference diagrams with clickable node navigation.
+5. Copy individual statements, edit card titles, descriptions and content in place, or delete optional content using the card actions. Saving an empty removable card also deletes it after confirmation. Track AI-suggested actions as Pending, Done, or Rejected.
+6. Use **Copy Markdown report** to copy the latest saved report, including confirmed edits and action progress, for human or AI review. JSON remains the import format.
+
+The Explorer supports light and dark themes, expandable cards, and a compact mode that retains the main toolbar and saved report list. See the [Investigation Explorer specification](docs/features/INVESTIGATION_VISUALIZATION.md) for details.
+
+Reports are persisted in Forge and scoped to the Jira issue, with Jira access checked for report operations. Custom strategies are read-only, private to the user and site, and can be shared by downloading and importing the strategy JSON. Removed strategies and earlier preset revisions remain available to historical report lookup. Reports retain the original strategy ID when supplied. See [Investigation Context](docs/features/INVESTIGATION_CONTEXT.md) and [Investigation Management](docs/features/INVESTIGATION_MANAGEMENT.md).
 
 ## Environment
 
@@ -41,6 +54,7 @@ pnpm --version
 forge --version
 pnpm install --frozen-lockfile
 pnpm typecheck
+pnpm test
 pnpm build
 ```
 
@@ -63,7 +77,7 @@ forge install --environment development --product jira --site YOUR-SITE.atlassia
 
 Replace `YOUR-SITE.atlassian.net` with your Jira Cloud development site. Use `forge install --upgrade --environment development --product jira --site YOUR-SITE.atlassian.net` for an existing installation when scopes or installation permissions change.
 
-Open a Jira issue and select **FlowLens** in its Apps menu. Verify the issue key, try **Copy Investigation Prompt**, and import and reload an investigation report. See the [development smoke test](docs/DEVELOPMENT.md#end-to-end-smoke-test) for the full check.
+Open a Jira issue and select **FlowLens** in its Apps menu. Verify the issue key, try **Copy Prompt**, import and reload an investigation report, and verify card edits and **Copy Markdown report**. See the [development smoke test](docs/DEVELOPMENT.md#end-to-end-smoke-test) for the full check.
 
 ## Local development
 
@@ -81,9 +95,9 @@ pnpm tunnel
 ```
 
 Refresh the panel **inside Jira** to test Bridge and resolver calls. Opening
-`http://localhost:5173` directly only previews the layout; it cannot provide Forge
-context or backend communication. Tunnel requires Forge authentication and network
-access. If Vite hot reload is unavailable through the tunnel, refresh the Jira panel.
+`http://localhost:5173` directly runs an interactive preview with fictional reports
+and in-memory changes; it cannot provide real Jira context or Forge persistence.
+Tunnel requires Forge authentication and network access. If Vite hot reload is unavailable through the tunnel, refresh the Jira panel.
 Manifest changes require redeployment and sometimes an installation upgrade.
 
 ## Commands and structure
@@ -93,6 +107,7 @@ Manifest changes require redeployment and sometimes an installation upgrade.
 | `pnpm install --frozen-lockfile` | Install reproducibly |
 | `pnpm dev` | Start Vite |
 | `pnpm typecheck` | Check backend, frontend, and Vite configuration |
+| `pnpm test` | Run the automated tests |
 | `pnpm build` | Type-check and build the frontend |
 | `pnpm lint` | Run Forge lint (requires real app registration) |
 | `pnpm deploy` | Build and deploy to Forge development |
@@ -100,7 +115,9 @@ Manifest changes require redeployment and sometimes an installation upgrade.
 
 - `src/index.ts`: resolver definitions and the exported Forge handler.
 - `src/definitions.ts`: shared type contract for the Bridge/resolver connection.
+- `shared/`: version 2 JSON schema, validation, report editing, strategy contracts, and workspace types.
 - `static/app/`: React/TypeScript UI, HTML entry, Vite configuration, and frontend TypeScript configuration.
+- `tests/`: automated investigation, prompt, validation and persistence tests.
 - `manifest.yml`: Jira issue panel, resolver handler, static resource, tunnel port, and Node.js runtime.
 - `package.json`, `pnpm-lock.yaml`: shared dependencies and development commands.
 - `tsconfig.json`: backend TypeScript checks; Forge bundles the handler during deployment.

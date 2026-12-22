@@ -10,7 +10,10 @@ import {
   availableInvestigationName, jsonBytes, maxImportPayloadBytes, summarizeInvestigation,
   type InvestigationSummary, type SavedInvestigation,
 } from '../../../shared/workspace';
-import { parseInspection } from '../../../shared/import_inspection';
+import { nameImportedReport, parseInspection } from '../../../shared/import_inspection';
+import type { Investigation } from '../../../shared/inspection';
+import { reportToMarkdown } from './inspection/report_markdown';
+import { copyPrompt } from './inspection/inspection_actions';
 import { mockInspection, mockWorkspaceInspection } from './mockInspection';
 
 type WorkspaceApi = {
@@ -65,6 +68,7 @@ function previewApi(): WorkspaceApi {
       if (!entry || entry.revision !== revision) return { ok: false, message: 'Reload the saved investigation.', reload: true };
       try {
         const saved = { ...entry, report: applyCardChanges(entry.report, nodeId, changes), revision: String(nextKey++) };
+        if (saved.report.investigation.name !== entry.report.investigation.name) saved.report = { ...saved.report, investigation: { ...saved.report.investigation, name: availableInvestigationName(saved.report.investigation.name, list().filter(flow => flow.id !== id)) } };
         savedReports = savedReports.map(item => item.id === id ? saved : item);
         return ok(saved);
       } catch (error) {
@@ -130,9 +134,15 @@ export function useWorkspace(preview: boolean) {
   const [library, setLibrary] = useState<StrategyLibrary>();
   const [libraryError, setLibraryError] = useState<string>();
   const [libraryLoading, setLibraryLoading] = useState(true);
-  const [mutation, setMutation] = useState<'import' | 'remove' | 'save'>();
+  const [mutation, setMutation] = useState<'import' | 'remove' | 'save' | 'copy-report'>();
   const lock = useRef(false);
+  const [reportCopyFallback, setReportCopyFallback] = useState<string>();
   const [notice, setNotice] = useState<Notice>();
+  useEffect(() => {
+    if (!notice || notice.reload) return;
+    const timer = window.setTimeout(() => setNotice(undefined), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     let active = true;
@@ -248,7 +258,7 @@ export function useWorkspace(preview: boolean) {
     setLibrary(next);
   }
 
-  async function importFile(file: File) {
+  async function prepareImport(file: File) {
     if (!api || lock.current) return;
     lock.current = true;
     setMutation('import');
@@ -259,6 +269,25 @@ export function useWorkspace(preview: boolean) {
       if (jsonBytes({ text }) > maxImportPayloadBytes) {
         throw new Error('The report exceeds the 450 KB request limit. Reduce the report size.');
       }
+      return parseInspection(text, issueKey);
+    } catch (error) {
+      setNotice({ message: errorMessage(error, 'Could not read this file. Try selecting it again.'), error: true });
+    } finally {
+      lock.current = false;
+      setMutation(undefined);
+    }
+  }
+
+  async function importReport(report: Investigation, name: string) {
+    if (!api || lock.current) return;
+    lock.current = true;
+    setMutation('import');
+    setNotice(undefined);
+    try {
+      const text = JSON.stringify(nameImportedReport(report, name));
+      if (jsonBytes({ text }) > maxImportPayloadBytes) {
+        throw new Error('The report exceeds the 450 KB request limit. Reduce the report size.');
+      }
       let response;
       try {
         response = await api.importIssueAnalysis({ text });
@@ -266,14 +295,44 @@ export function useWorkspace(preview: boolean) {
         setNotice({ message: 'Could not confirm the import. Reload saved investigations before trying again.', error: true, reload: true });
         return;
       }
-      const next = unwrap(response);
+      if (!response.ok) {
+        setNotice({ message: response.message, error: true, reload: response.reload });
+        return;
+      }
+      const next = response.value;
       setFlows(next.flows);
       setSelection([...selectedIds.current, next.saved.id]);
       setDetails(current => ({ ...current, [next.saved.id]: { id: next.saved.id, saved: next.saved } }));
       setNotice({ message: 'Investigation saved to this issue.' });
       return true;
     } catch (error) {
-      setNotice({ message: errorMessage(error, 'Could not read this file. Try selecting it again.'), error: true, reload: true });
+      setNotice({ message: errorMessage(error, 'Could not prepare the report for import.'), error: true });
+    } finally {
+      lock.current = false;
+      setMutation(undefined);
+    }
+  }
+
+  async function copyReport(id: string) {
+    if (!api || lock.current) return;
+    lock.current = true;
+    setMutation('copy-report');
+    setNotice(undefined);
+    setReportCopyFallback(undefined);
+    try {
+      // Begin the clipboard write within the click, using the latest authorized saved revision.
+      const markdown = api.getIssueFlow({ id }).then(response => {
+        const saved = unwrap(response);
+        const strategyId = saved.report.strategyId ?? saved.strategyId ?? saved.method;
+        const strategyName = saved.strategyName ?? [...presetStrategies, ...(library?.strategies ?? []), ...(library?.removedStrategies ?? [])]
+          .find(strategy => strategy.id === strategyId)?.name;
+        return reportToMarkdown(saved, issueKey ?? saved.report.issue.key, strategyName);
+      });
+      const result = await copyPrompt(markdown, navigator.clipboard);
+      if (result.copied) setNotice({ message: 'Markdown report copied.' });
+      else setReportCopyFallback(result.text);
+    } catch (error) {
+      setNotice({ message: errorMessage(error, 'Could not copy the report.'), error: true });
     } finally {
       lock.current = false;
       setMutation(undefined);
@@ -311,6 +370,7 @@ export function useWorkspace(preview: boolean) {
       const result = await api.saveInvestigationCard(args);
       if (result.ok) {
         requests.current.delete(args.id);
+        setFlows(current => current.map(flow => flow.id === args.id ? summarizeInvestigation(result.value) : flow));
         setDetails(current => ({ ...current, [args.id]: { id: args.id, saved: result.value } }));
       }
       return result;
@@ -324,7 +384,8 @@ export function useWorkspace(preview: boolean) {
 
   return {
     issueKey, flows, details, selected, loading, listError, reload, toggleFlow, loadFlow, saveCard, library, libraryError,
-    libraryLoading, addStrategy, removeStrategy, mutation, notice, importFile, removeFlow,
+    libraryLoading, addStrategy, removeStrategy, mutation, notice, prepareImport, importReport, copyReport, removeFlow, reportCopyFallback,
+    dismissReportCopyFallback: () => setReportCopyFallback(undefined),
     retryLibrary: async () => {
       if (api) await reloadLibrary();
       else await reload();

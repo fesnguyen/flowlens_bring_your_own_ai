@@ -10,7 +10,7 @@ Rather than relying on AI to identify the correct solution, FlowLens leverages A
 
 **The AI is the researcher. The developer is the decision-maker.**
 
-FlowLens provides Jira context, defines and validates the version 2 report contract, and helps developers explore, edit, and save investigations. It also manages reusable prompting strategies. Developers choose the methodology by selecting a preset or authoring their own, with help from their preferred AI if they choose.
+FlowLens provides Jira context, defines and validates the version 2 report contract, and helps developers explore, edit, and save investigations and track AI-suggested actions. It also manages reusable prompting strategies. Developers choose the methodology by selecting a preset or authoring their own, with help from their preferred AI if they choose.
 
 ## 2. Problem Statement
 
@@ -123,7 +123,7 @@ These soft links provide additional context without implying execution order or 
 
 ### 4.5. Reading and editing
 
-The sidebar lets developers select several saved investigations at once. Each report has its own expandable section with self-contained cards. Relationships connect readers to relevant implementation, knowledge, and potential impact. Developers can revise card text, add Markdown emphasis, and save the validated changes to the same investigation.
+The sidebar lets developers select several saved investigations at once. Each report has its own expandable section with self-contained cards. Relationships connect readers to relevant implementation, knowledge, and potential impact. Developers can revise card text, add Markdown emphasis, and save the validated changes to the same investigation. The report prioritizes short, independently useful statements over lengthy explanations; a developer can copy a statement into their own AI for deeper discussion. Optional primary-centered reference diagrams help navigate those cards.
 
 ## 5. Preliminary Diagnostics
 
@@ -143,14 +143,14 @@ Diagnostics should be attached to the relevant investigation nodes whenever poss
 
 They must clearly distinguish evidence-supported findings from hypotheses.
 
-Recommendations and proposed solutions are optional and must not overshadow the primary purpose of delivering investigation knowledge.
+Recommendations and proposed solutions are optional and must not overshadow the primary purpose of delivering investigation knowledge. Each useful suggested next step is an independent action statement attached to the relevant node. Developers track actions as Pending, Done, or Rejected; AI assessment and human progress are separate. FlowLens does not execute actions.
 
 ## 6. User Workflow
 
 1. Select a preset or import and select a strategy in FlowLens.
-2. Use **Copy Investigation Prompt** to prepare the strategy, Jira context, and version 2 output contract. Use **Export Package** when Jira attachments are needed.
+2. Use **Copy Investigation Prompt** to prepare the strategy, Jira context, and version 2 output contract. Use **Export prompt with attachments** when Jira attachments are needed.
 3. Run the investigation with the developer's preferred AI.
-4. Import the report and explore its findings in FlowLens.
+4. Import the report, explore its statements, copy individual findings for deeper understanding, and track suggested actions in FlowLens.
 5. Identify what the strategy could do better.
 6. Use **Copy Strategy Builder Prompt** with the saved investigation as a reference.
 7. Discuss the results and refine the strategy with the developer's AI.
@@ -166,7 +166,8 @@ The developer decides when and how to refine a strategy.
 | Knowledge-Enriched | Give relevant technical knowledge a place in the report. |
 | Evidence-Driven | Distinguish verified facts, interpretations, and hypotheses. |
 | Relevance-Driven | Include information because it contributes to understanding the issue. |
-| Human-Controlled | Developers retain responsibility for verification and engineering decisions. |
+| Human-Controlled | Developers retain responsibility for verification, engineering decisions, and action progress. |
+| Flexible Content | Strategies define relevant statement categories and ordering within a strict, shared report foundation. |
 | Bring Your Own AI | Developers choose their preferred AI and source code access environment. |
 | Bring Your Own Strategy | Developers choose and author reusable investigation methods for one shared report format. |
 | Jira-Native | Investigation knowledge remains connected to the original Jira issue. |

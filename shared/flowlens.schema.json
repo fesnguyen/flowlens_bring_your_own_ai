@@ -108,6 +108,7 @@
               "minLength": 1
             },
             "subheader": {
+              "description": "Brief description of what this node is and why it matters to the investigated outcome. Include for newly generated reports.",
               "type": "string",
               "minLength": 1
             },
@@ -160,6 +161,7 @@
               "minLength": 1
             },
             "subheader": {
+              "description": "Brief description of what this node is and why it matters to the investigated outcome. Include for newly generated reports.",
               "type": "string",
               "minLength": 1
             },
@@ -215,6 +217,7 @@
               "minLength": 1
             },
             "subheader": {
+              "description": "Brief description of what this node is and why it matters to the investigated outcome. Include for newly generated reports.",
               "type": "string",
               "minLength": 1
             },
@@ -295,11 +298,13 @@
       "properties": {
         "type": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Strategy-defined statement category. Reserved types: action (checklist item), code (literal excerpt)."
         },
         "text": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "One brief, actionable or informative statement; retain the evidence necessary to understand it. Code blocks may contain exact excerpts."
         },
         "title": {
           "type": "string",
@@ -307,12 +312,62 @@
         },
         "status": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Optional AI assessment label, independent of developer action progress."
         },
         "source": {
           "$ref": "#/$defs/source"
+        },
+        "actionStatus": {
+          "enum": [
+            "pending",
+            "done",
+            "rejected"
+          ],
+          "description": "Developer checklist status; only valid with type action. Omit or use pending for newly suggested actions."
         }
-      }
+      },
+      "description": "One concise, independently useful statement. Choose a meaningful type for the strategy; use action for a suggested developer task and code for verbatim evidence.",
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "actionStatus"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "action"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "action"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "text": {
+                "pattern": "\\S",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
     },
     "impact": {
       "type": "object",
