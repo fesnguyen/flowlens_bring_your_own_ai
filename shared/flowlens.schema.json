@@ -108,6 +108,7 @@
               "minLength": 1
             },
             "subheader": {
+              "description": "Brief description of what this node is and why it matters to the investigated outcome. Include for newly generated reports.",
               "type": "string",
               "minLength": 1
             },
@@ -160,6 +161,7 @@
               "minLength": 1
             },
             "subheader": {
+              "description": "Brief description of what this node is and why it matters to the investigated outcome. Include for newly generated reports.",
               "type": "string",
               "minLength": 1
             },
@@ -215,6 +217,7 @@
               "minLength": 1
             },
             "subheader": {
+              "description": "Brief description of what this node is and why it matters to the investigated outcome. Include for newly generated reports.",
               "type": "string",
               "minLength": 1
             },

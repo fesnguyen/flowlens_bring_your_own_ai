@@ -12,6 +12,7 @@ import {
 } from '../../../shared/workspace';
 import { nameImportedReport, parseInspection } from '../../../shared/import_inspection';
 import type { Investigation } from '../../../shared/inspection';
+import { reportToMarkdown, reportMarkdownFilename } from './inspection/report_markdown';
 import { mockInspection, mockWorkspaceInspection } from './mockInspection';
 
 type WorkspaceApi = {
@@ -131,7 +132,7 @@ export function useWorkspace(preview: boolean) {
   const [library, setLibrary] = useState<StrategyLibrary>();
   const [libraryError, setLibraryError] = useState<string>();
   const [libraryLoading, setLibraryLoading] = useState(true);
-  const [mutation, setMutation] = useState<'import' | 'remove' | 'save'>();
+  const [mutation, setMutation] = useState<'import' | 'remove' | 'save' | 'export'>();
   const lock = useRef(false);
   const [notice, setNotice] = useState<Notice>();
   useEffect(() => {
@@ -309,6 +310,37 @@ export function useWorkspace(preview: boolean) {
     }
   }
 
+  async function exportReport(id: string) {
+    if (!api || lock.current) return;
+    lock.current = true;
+    setMutation('export');
+    setNotice(undefined);
+    try {
+      // Read the latest authorized saved revision, including edits made in other sessions.
+      const saved = unwrap(await api.getIssueFlow({ id }));
+      const strategyId = saved.report.strategyId ?? saved.strategyId ?? saved.method;
+      const strategyName = saved.strategyName ?? [...presetStrategies, ...(library?.strategies ?? []), ...(library?.removedStrategies ?? [])]
+        .find(strategy => strategy.id === strategyId)?.name;
+      const key = issueKey ?? saved.report.issue.key;
+      const markdown = reportToMarkdown(saved, key, strategyName);
+      const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = reportMarkdownFilename(key, saved.report.investigation.name);
+      document.body.append(link);
+      try { link.click(); } finally {
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      setNotice({ message: 'Report exported as Markdown.' });
+    } catch (error) {
+      setNotice({ message: errorMessage(error, 'Could not export the report.'), error: true });
+    } finally {
+      lock.current = false;
+      setMutation(undefined);
+    }
+  }
+
   async function removeFlow(id: string) {
     if (!api || lock.current) return false;
     lock.current = true;
@@ -353,7 +385,7 @@ export function useWorkspace(preview: boolean) {
 
   return {
     issueKey, flows, details, selected, loading, listError, reload, toggleFlow, loadFlow, saveCard, library, libraryError,
-    libraryLoading, addStrategy, removeStrategy, mutation, notice, prepareImport, importReport, removeFlow,
+    libraryLoading, addStrategy, removeStrategy, mutation, notice, prepareImport, importReport, exportReport, removeFlow,
     retryLibrary: async () => {
       if (api) await reloadLibrary();
       else await reload();

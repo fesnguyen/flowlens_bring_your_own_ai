@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Network, Paperclip, Settings2, Sun, Trash2, Upload, X,
+  AlertCircle, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Download, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Network, Paperclip, Settings2, Sun, Trash2, Upload, X,
 } from 'lucide-react';
 import { defaultResearchMethod } from '../../../shared/research_methods';
 import { activePresetStrategies, presetStrategies, type PromptStrategy } from '../../../shared/strategy';
@@ -19,7 +19,7 @@ const inspectionActions = [
   { action: 'export', label: 'Export prompt with attachments', compact: 'Export prompt with attachments', busy: 'Exporting…', icon: Paperclip },
 ] as const;
 
-function InvestigationRow({ flow, strategies, history, checked, disabled, onToggle, onRemove }: {
+function InvestigationRow({ flow, strategies, history, checked, disabled, onToggle, onRemove, onExport }: {
   flow: InvestigationSummary;
   strategies: PromptStrategy[];
   history: PromptStrategy[];
@@ -27,6 +27,7 @@ function InvestigationRow({ flow, strategies, history, checked, disabled, onTogg
   disabled: boolean;
   onToggle: () => void;
   onRemove: () => void;
+  onExport: () => void;
 }) {
   const date = flow.importedAt && Number.isFinite(Date.parse(flow.importedAt))
     ? importDate.format(new Date(flow.importedAt))
@@ -43,9 +44,14 @@ function InvestigationRow({ flow, strategies, history, checked, disabled, onTogg
         </span>
       </label>
       <Popover label={'Actions for ' + flow.name} disabled={disabled} className="row-actions" trigger={<MoreHorizontal size={16} aria-hidden="true" />}>
-        {close => <button className="menu-action menu-danger" type="button" onClick={() => { close(); onRemove(); }}>
-          <Trash2 size={16} aria-hidden="true" /> Remove
-        </button>}
+        {close => <>
+          <button className="menu-action" type="button" onClick={() => { close(); onExport(); }}>
+            <Download size={16} aria-hidden="true" /> Export report
+          </button>
+          <button className="menu-action menu-danger" type="button" onClick={() => { close(); onRemove(); }}>
+            <Trash2 size={16} aria-hidden="true" /> Remove
+          </button>
+        </>}
       </Popover>
     </li>
   );
@@ -231,13 +237,14 @@ export default function App() {
           setPendingImport(undefined);
         }}>
           <div className="import-file-name"><strong>Import Report</strong><small>{pendingImport.fileName}</small></div>
-          <label className="import-name-field" htmlFor="import-report-name">Report name
+          <div className="import-name-field">
+            <label htmlFor="import-report-name">Report name</label>
             <input id="import-report-name" autoFocus required value={pendingImport.name} disabled={Boolean(mutation)}
               onFocus={event => event.currentTarget.select()}
               onChange={event => setPendingImport({ ...pendingImport, name: event.currentTarget.value })} />
             {pendingImport.name.trim() && availableInvestigationName(pendingImport.name.trim(), flows) !== pendingImport.name.trim() &&
               <small>Will be saved as {availableInvestigationName(pendingImport.name.trim(), flows)}</small>}
-          </label>
+          </div>
           <div className="import-confirmation-actions">
             <button type="button" className="button" disabled={Boolean(mutation)} onClick={() => setPendingImport(undefined)}>Cancel</button>
             <button type="submit" className="button button-primary" disabled={Boolean(mutation) || !pendingImport.name.trim()}>
@@ -349,6 +356,7 @@ export default function App() {
                             workspace.toggleFlow(flow.id);
                           }
                         }}
+                        onExport={() => void workspace.exportReport(flow.id)}
                         onRemove={() => { setRemovalError(false); setConfirmRemoval(flow.id); }} />
                     ))}
                   </ul>
@@ -390,6 +398,7 @@ export default function App() {
                     const detail = details[flow.id];
                     if (detail?.saved) return (
                       <InvestigationExplorer key={flow.id} saved={detail.saved} strategies={availableStrategies} history={historicalStrategies} attribution={flow} disabled={Boolean(mutation)} expansion={expansion} navigation={diagramNavigation} onNavigationHandled={() => setDiagramNavigation(undefined)}
+                        onExport={() => void workspace.exportReport(flow.id)}
                         onSave={workspace.saveCard} onRefresh={() => workspace.loadFlow(flow.id, true)}
                         onDirty={dirty => {
                           if (dirty) dirtyReports.current.add(flow.id);

@@ -19,7 +19,7 @@ The version 2 [JSON Schema](../../shared/flowlens.schema.json) is the authoritat
 
 ## Node fields
 
-Every category can include a `subheader` and ordered `content` blocks. The required report and node identity, node kinds, references and relationship semantics form the strict foundation. The strategy chooses the content categories and ordering rather than a fixed template of specialized sections. A block requires a free-form `type` string and `text`, with optional `title`, AI-assessment `status`, and `source`. Use one concise, independently useful statement per block; retain exact code excerpts and evidence when necessary. Unknown statement categories render as readable prose, not arbitrary JSON fields.
+Every newly generated primary, influencing, and knowledge node includes a concise `subheader` explaining what it is and why it matters to the investigated outcome. It remains optional in validation so stored and older version 2 reports remain readable. Each category can include ordered `content` blocks. The required report and node identity, node kinds, references and relationship semantics form the strict foundation. The strategy chooses the content categories and ordering rather than a fixed template of specialized sections. A block requires a free-form `type` string and `text`, with optional `title`, AI-assessment `status`, and `source`. Use one concise, independently useful statement per block; retain exact code excerpts and evidence when necessary. Unknown statement categories render as readable prose, not arbitrary JSON fields.
 
 Reserved types:
 

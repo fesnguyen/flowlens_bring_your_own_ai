@@ -9,6 +9,7 @@ import { explorerSections, impactTargets, referenceDiagramLayout } from '../stat
 import { applyCardChanges } from '../shared/card_edit';
 import { formatMarkdown, renderMarkdown } from '../static/app/src/inspection/markdown';
 import { parseInspection } from '../shared/import_inspection';
+import { nodeToMarkdown, reportToMarkdown, reportMarkdownFilename } from '../static/app/src/inspection/report_markdown';
 import { buildInspectionPackage } from '../static/app/src/inspection/package_builder';
 
 test('accepts shared nodes, multi-source outputs, technical references and optional findings', () => {
@@ -186,4 +187,26 @@ test('action transitions and statement edits preserve evidence and do not mutate
   assert.throws(() => applyCardChanges(report, 'playback', { actionProgress: { index: 1, status: 'done' } }), /valid action/);
   assert.throws(() => applyCardChanges(report, 'playback', { actionProgress: { index: 0, status: 'bogus' } }), /valid action/);
   assert.throws(() => applyCardChanges(report, 'playback', { actionProgress: { index: 0, status: 'done' }, title: 'Change' }), /valid action/);
+});
+
+test('Markdown export retains saved card edits, node references, evidence and developer progress', () => {
+  const original = structuredClone(mockInspection);
+  original.nodes[0].content = [
+    { type: 'action', text: 'Confirm route', actionStatus: 'done', source: { file: 'audio/player.ts', startLine: 4 } },
+    { type: 'action', text: 'Reject route', actionStatus: 'rejected' },
+    { type: 'action', text: 'Check next result' },
+    { type: 'code', text: 'const snippet = "```";' },
+  ];
+  original.diagnostics = [{ summary: 'Possible routing issue', nodeIds: ['playback'], status: 'hypothesis', evidence: 'Evidence retained' }];
+  const report = applyCardChanges(original, 'playback', { subheader: 'Edited **description**' });
+  const markdown = reportToMarkdown({ id: 'private-saved-id', revision: 'private-revision', report, strategyName: 'Test strategy' }, 'NEW-1');
+  for (const value of ['NEW-1', 'Test strategy', 'Edited **description**', '- [x] **Action — done**', '- [ ] **Action — rejected**',
+    '- [ ] **Action — pending**', 'const snippet = "```";', 'Evidence retained', 'Remaining questions', 'influences', 'Output routing', 'ID: playback']) {
+    assert.ok(markdown.includes(value), value);
+  }
+  assert.ok(markdown.includes('````\nconst snippet'));
+  assert.equal(markdown.match(/^### Device selection$/gm)?.length, 1);
+  assert.ok(!markdown.includes('private-revision') && !markdown.includes('private-saved-id'));
+  assert.match(nodeToMarkdown(report, report.nodes[0]), /Edited \*\*description\*\*/);
+  assert.equal(reportMarkdownFilename('NEW-1', '../My report'), 'flowlens-NEW-1-My-report.md');
 });

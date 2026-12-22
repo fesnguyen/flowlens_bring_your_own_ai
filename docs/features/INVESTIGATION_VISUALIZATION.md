@@ -20,7 +20,7 @@ Provide a top-header control to minimize and restore FlowLens. In minimized mode
 
 ## Self-contained cards
 
-Cards display applicable, available content inline. Common content includes title, description, evidence, warnings, uncertainties, and related references. Primary cards explain expected and observed behavior and where it is produced. Influencing cards explain responsibilities, execution scenarios, and effects on targets. Knowledge cards explain technical concepts, applicability, and supporting sources. Show relative impacts and their assessment status where supplied.
+Cards display a short what-and-why description below the title even when collapsed. Older reports without a description remain readable and can be edited to add one. Cards display applicable, available content inline. Common content includes title, description, evidence, warnings, uncertainties, and related references. Primary cards explain expected and observed behavior and where it is produced. Influencing cards explain responsibilities, execution scenarios, and effects on targets. Knowledge cards explain technical concepts, applicability, and supporting sources. Show relative impacts and their assessment status where supplied.
 
 Each content block is a concise, readable statement with a copy control that copies its original text, including Markdown. Provide a selectable fallback if clipboard access fails. Render literal code in expandable evidence blocks. Keep exact evidence excerpts, source ranges, and omission markers readable. Distinguish evidence, hypotheses, and preliminary findings with clear labels. Read and follow references within the Explorer using its cards and sections.
 
@@ -30,8 +30,8 @@ Render `action` statements with a checkbox for completion and a status selector 
 
 ## Edit a card
 
-Each card provides **Edit**, **Save**, and **Cancel**. Developers can add, revise, or remove statements and actions, with a strategy-defined category for each new statement. Existing block types and evidence metadata remain attached to retained blocks. Provide formatting controls for bold, italic, lists, inline code, and code blocks. Render supported Markdown safely. Saved findings and developer contributions share the same report content. Developers can manually emphasize important passages.
+Each node card has adjacent whole-card Copy and Edit icon buttons. Copy produces a self-contained Markdown excerpt; Edit replaces the read-only card with an inline editor and **Save card** / **Discard** actions. Developers can add, revise, or remove statements and actions, with a strategy-defined category for each new statement. Existing block types and evidence metadata remain attached to retained blocks. Provide formatting controls for bold, italic, lists, inline code, and code blocks. Render supported Markdown safely. Saved findings and developer contributions share the same report content. Developers can manually emphasize important passages.
 
-**Save** validates and persists the updated investigation. Every visible occurrence of a shared node reflects a confirmed save. **Cancel** discards the draft. Preserve the draft and explain the failure when a save is rejected.
+**Save card** validates and persists the updated investigation. Every visible occurrence of a shared node reflects a confirmed save. **Discard** discards the draft. Preserve the draft and explain the failure when a save is rejected.
 
 See [Investigation Schema](INVESTIGATION_SCHEMA.md) for relationship semantics, [Investigation Management](INVESTIGATION_MANAGEMENT.md) for saved reports and edit ownership, and [UI Design](../implementation/UI_DESIGN.md) for layout and interactions.

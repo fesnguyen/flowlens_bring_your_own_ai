@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Bold, Code, Italic, List, Plus, Save, SquareCode, Trash2, X } from 'lucide-react';
 import type { CardChanges, CardSave } from '../../../shared/card_edit';
 import type { InvestigationNode } from '../../../shared/inspection';
 import type { SavedInvestigation } from '../../../shared/workspace';
@@ -7,12 +8,14 @@ import { formatMarkdown, markdownFormats, type MarkdownFormat } from './inspecti
 
 export type SaveCard = (args: CardSave) => Promise<WorkspaceResult<SavedInvestigation>>;
 
-function MarkdownField({ label, value, onChange }: {
+function MarkdownField({ label, value, onChange, placeholder }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  placeholder?: string;
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const fieldId = useId();
 
   function apply(format: MarkdownFormat) {
     const field = textarea.current;
@@ -27,12 +30,18 @@ function MarkdownField({ label, value, onChange }: {
 
   return (
     <div className="editor-field">
-      <label>{label}<textarea ref={textarea} value={value} rows={3} onChange={event => onChange(event.currentTarget.value)} /></label>
-      <div className="format-controls" role="group" aria-label={'Formatting for ' + label}>
-        {markdownFormats.map(format => (
-          <button className="button button-quiet" key={format} type="button" onClick={() => apply(format)}>{format}</button>
-        ))}
-      </div>
+      <label htmlFor={fieldId}>{label}</label>
+        <div className="markdown-editor">
+          <div className="format-controls" role="group" aria-label={'Formatting for ' + label}>
+            {markdownFormats.map(format => {
+              const Icon = { Bold, Italic, List, 'Inline code': Code, 'Code block': SquareCode }[format];
+              return <button className="button button-quiet icon-button" key={format} type="button"
+                title={format} aria-label={format} onClick={() => apply(format)}><Icon size={15} aria-hidden="true" /></button>;
+            })}
+          </div>
+          <textarea id={fieldId} ref={textarea} placeholder={placeholder} value={value} rows={3}
+            onChange={event => onChange(event.currentTarget.value)} />
+        </div>
     </div>
   );
 }
@@ -82,7 +91,7 @@ export function CardEditor({ saved, node, disabled, onDirty, onClose, onSave, on
         setRevision(latest.revision);
         setFailure(undefined);
       } else {
-        setFailure({ message: 'The saved card changed. Your draft is still available below. Copy what you want to keep, then cancel and reopen the editor to work from the latest card.' });
+        setFailure({ message: 'The saved card changed. Your draft is still available below. Copy what you want to keep, then discard and reopen the editor to work from the latest card.' });
       }
     } catch (error) {
       setFailure({ message: error instanceof Error ? error.message : 'Could not reload the investigation.', reload: true });
@@ -113,8 +122,8 @@ export function CardEditor({ saved, node, disabled, onDirty, onClose, onSave, on
         </div>
       )}
       <fieldset disabled={disabled || refreshing}>
-        <label>Title<input value={fields.title ?? base.title} required onChange={event => field('title', event.currentTarget.value)} /></label>
-        <MarkdownField label="Description" value={fields.subheader === undefined ? base.subheader ?? '' : fields.subheader ?? ''}
+        <label>Title<input autoFocus value={fields.title ?? base.title} required onChange={event => field('title', event.currentTarget.value)} /></label>
+        <MarkdownField label="Description" placeholder="What is this node, and why does it matter?" value={fields.subheader === undefined ? base.subheader ?? '' : fields.subheader ?? ''}
           onChange={value => field('subheader', value || null)} />
         {base.kind === 'primary' && <>
           <MarkdownField label="Expected behavior" value={fields.expectedBehavior === undefined ? base.expectedBehavior ?? '' : fields.expectedBehavior ?? ''}
@@ -130,6 +139,7 @@ export function CardEditor({ saved, node, disabled, onDirty, onClose, onSave, on
               onChange={event => field('executionScenarios', event.currentTarget.value.split('\n').filter(line => line.trim()))} />
           </label>
         </>}
+        <div className="editor-section-heading"><strong>Statements and actions</strong></div>
         {blocks.map((block, position) => {
           const update = (changes: Partial<EditorBlock>) =>
             setBlocks(blocks.map(item => item.key === block.key ? { ...item, ...changes } : item));
@@ -137,27 +147,35 @@ export function CardEditor({ saved, node, disabled, onDirty, onClose, onSave, on
           const literal = block.type.toLowerCase() === 'code';
           return (
             <div key={block.key} className="editor-block">
-              {block.index === undefined
-                ? <label>Statement type<input required value={block.type} onChange={event => update({ type: event.currentTarget.value })} /></label>
-                : <p className="statement-label">{block.type}</p>}
+              <div className="editor-block-heading">
+                <span className="statement-label">{block.index === undefined ? 'New statement' : block.type}</span>
+                <button className="button button-quiet icon-button" type="button" title={'Remove ' + label.toLowerCase()}
+                  aria-label={'Remove ' + label.toLowerCase()} onClick={() => setBlocks(blocks.filter(item => item.key !== block.key))}>
+                  <Trash2 size={15} aria-hidden="true" />
+                </button>
+              </div>
+              {block.index === undefined &&
+                <label>Statement type<input required value={block.type} onChange={event => update({ type: event.currentTarget.value })} /></label>}
               <label>{label} title<input value={block.title} onChange={event => update({ title: event.currentTarget.value })} /></label>
               {literal
                 ? <label>{label} code<textarea className="literal-editor" rows={4} value={block.text}
                     onChange={event => update({ text: event.currentTarget.value })} /></label>
                 : <MarkdownField label={label + ' text'} value={block.text} onChange={text => update({ text })} />}
-              <button className="button button-quiet" type="button" onClick={() => setBlocks(blocks.filter(item => item.key !== block.key))}>
-                Remove {label.toLowerCase()}
-              </button>
+
             </div>
           );
         })}
         <div className="editor-actions">
-          <button type="button" className="button" onClick={() => setBlocks([...blocks, { key: nextKey.current++, title: '', text: '', type: 'note' }])}>Add statement</button>
-          <button type="button" className="button" onClick={() => setBlocks([...blocks, { key: nextKey.current++, title: '', text: '', type: 'action' }])}>Add action</button>
-          <button type="button" className="button" onClick={cancel}>Cancel</button>
-          <button type="submit" className="button button-primary" disabled={!dirty || Boolean(failure?.reload) || conflicted}>
-            {disabled ? 'Saving…' : 'Save'}
-          </button>
+          <div className="editor-add-actions">
+            <button type="button" className="button button-quiet" onClick={() => setBlocks([...blocks, { key: nextKey.current++, title: '', text: '', type: 'note' }])}><Plus size={15} /> Statement</button>
+            <button type="button" className="button button-quiet" onClick={() => setBlocks([...blocks, { key: nextKey.current++, title: '', text: '', type: 'action' }])}><Plus size={15} /> Action</button>
+          </div>
+          <div className="editor-save-actions">
+            <button type="button" className="button" onClick={cancel}><X size={15} /> Discard</button>
+            <button type="submit" className="button button-primary" disabled={!dirty || Boolean(failure?.reload) || conflicted}>
+              <Save size={15} /> {disabled ? 'Saving…' : 'Save card'}
+            </button>
+          </div>
         </div>
       </fieldset>
     </form>

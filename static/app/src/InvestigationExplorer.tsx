@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ChevronDown, ChevronRight, Network, Pencil, Target } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, Download, Network, Pencil, Target } from 'lucide-react';
 import type { Investigation, InvestigationNode } from '../../../shared/inspection';
 import type { InvestigationSummary, SavedInvestigation } from '../../../shared/workspace';
 import { CardEditor, type SaveCard } from './CardEditor';
 import { CardContent } from './CardContent';
 import { Markdown } from './Markdown';
-import { ProseStatement } from './Statement';
+import { CopyStatement, ProseStatement } from './Statement';
 import { StrategyLabel } from './StrategyControls';
 import type { PromptStrategy } from '../../../shared/strategy';
+import { nodeToMarkdown } from './inspection/report_markdown';
 import { explorerSections, impactTargets } from './inspection/flow_collection';
 
 type Group = 'influencing' | 'knowledge';
@@ -60,7 +61,7 @@ function Summary({ report }: { report: Investigation }) {
   );
 }
 
-export function InvestigationExplorer({ saved, strategies, history, attribution, disabled, expansion, navigation, onNavigationHandled, onDirty, onSave, onRefresh }: {
+export function InvestigationExplorer({ saved, strategies, history, attribution, disabled, expansion, navigation, onNavigationHandled, onDirty, onSave, onRefresh, onExport }: {
   saved: SavedInvestigation;
   strategies: PromptStrategy[];
   history: PromptStrategy[];
@@ -71,6 +72,7 @@ export function InvestigationExplorer({ saved, strategies, history, attribution,
   onNavigationHandled: () => void;
   onDirty: (dirty: boolean) => void;
   onSave: SaveCard;
+  onExport: () => void;
   onRefresh: () => Promise<SavedInvestigation | undefined>;
 }) {
   const { report } = saved;
@@ -141,45 +143,56 @@ export function InvestigationExplorer({ saved, strategies, history, attribution,
     const resolved = actions.filter(block => block.actionStatus === 'done' || block.actionStatus === 'rejected').length;
 
     return (
-      <article key={node.id} className={'node-card card-' + node.kind} tabIndex={-1}
+      <article key={node.id} className={'node-card card-' + node.kind + (editingThis ? ' card-editing' : '')} tabIndex={-1}
         ref={element => {
           if (element) anchors.current.set(key, element);
           else anchors.current.delete(key);
         }}>
-        <div className="node-card-header">
-          <Toggle name={'Details for ' + node.title} open={bodyOpen} onToggle={() => {
-            if (!bodyOpen) setActiveImpact(node.id);
-            toggle(bodyKey);
-          }}>
-            <strong><Markdown text={node.title} inline /></strong>
-          </Toggle>
-          {!!actions.length && <span className="action-count" title="Done or rejected actions">{resolved}/{actions.length} resolved</span>}
-          {impacted.has(node.id) && <span className="impact-label">Potential impact</span>}
-          <button className="button button-quiet edit-card" type="button" disabled={disabled || editingThis}
-            aria-label={'Edit ' + node.title} onClick={() => {
-              if (dirty.current && !window.confirm('Discard unsaved card changes?')) return;
-              dirty.current = false;
-              onDirty(false);
-              setExpanded(current => ({ ...current, [bodyKey]: true }));
-              setEditing(key);
-            }} title={'Edit ' + node.title}><Pencil size={16} aria-hidden="true" /></button>
-        </div>
-        {node.subheader && <p className="card-description"><Markdown text={node.subheader} inline /></p>}
-        <div hidden={!bodyOpen} className="node-card-body">
-          {(bodyOpen || editingThis) && <CardContent node={node} report={report} actionDisabled={disabled || Boolean(editing)}
-            onActionStatus={(index, status) => onSave({ id: saved.id, nodeId: node.id, revision: saved.revision,
-              changes: { actionProgress: { index, status } } })} onRefresh={onRefresh} onSelect={id => {
-            setActiveImpact(node.id);
-            navigate(id, primary);
-          }} />}
-          {editingThis && <CardEditor saved={saved} node={node} disabled={disabled}
+        {editingThis ? <>
+          <div className="node-card-header editing-header">
+            <Pencil size={16} aria-hidden="true" /><strong>Edit card</strong>
+            <span className="editing-category">{node.kind}</span>
+          </div>
+          <CardEditor saved={saved} node={node} disabled={disabled}
             onRefresh={onRefresh} onSave={onSave}
             onDirty={value => { dirty.current = value; onDirty(value); }} onClose={() => {
               dirty.current = false;
               onDirty(false);
               setEditing(undefined);
-            }} />}
-        </div>
+              setFocus({ key });
+            }} />
+        </> : <>
+          <div className="node-card-header">
+            <Toggle name={'Details for ' + node.title} open={bodyOpen} onToggle={() => {
+              if (!bodyOpen) setActiveImpact(node.id);
+              toggle(bodyKey);
+            }}>
+              <strong><Markdown text={node.title} inline /></strong>
+            </Toggle>
+            {!!actions.length && <span className="action-count" title="Done or rejected actions">{resolved}/{actions.length} resolved</span>}
+            {impacted.has(node.id) && <span className="impact-label">Potential impact</span>}
+            <div className="card-header-actions">
+              <CopyStatement text={nodeToMarkdown(report, node)} label={'Copy card: ' + node.title} />
+              <button className="button button-quiet icon-button edit-card" type="button" disabled={disabled}
+                aria-label={'Edit ' + node.title} onClick={() => {
+                  if (dirty.current && !window.confirm('Discard unsaved card changes?')) return;
+                  dirty.current = false;
+                  onDirty(false);
+                  setExpanded(current => ({ ...current, [bodyKey]: true }));
+                  setEditing(key);
+                }} title={'Edit ' + node.title}><Pencil size={15} aria-hidden="true" /></button>
+            </div>
+          </div>
+          <p className="card-description">{node.subheader ? <Markdown text={node.subheader} inline /> : <span className="description-missing">No description provided.</span>}</p>
+          <div hidden={!bodyOpen} className="node-card-body">
+            {bodyOpen && <CardContent node={node} report={report} actionDisabled={disabled || Boolean(editing)}
+              onActionStatus={(index, status) => onSave({ id: saved.id, nodeId: node.id, revision: saved.revision,
+                changes: { actionProgress: { index, status } } })} onRefresh={onRefresh} onSelect={id => {
+                setActiveImpact(node.id);
+                navigate(id, primary);
+              }} />}
+          </div>
+        </>}
         {isPrimary && <span className="sr-only">Investigation target</span>}
       </article>
     );
@@ -205,9 +218,13 @@ export function InvestigationExplorer({ saved, strategies, history, attribution,
   return (
     <section className="investigation" data-report-id={saved.id} tabIndex={-1}>
       <header className="investigation-header">
-        <h2>
-          <Toggle open={reportOpen} onToggle={() => toggle('report', true)}>{report.investigation.name}</Toggle>
-        </h2>
+        <div className="report-title-row">
+          <h2><Toggle open={reportOpen} onToggle={() => toggle('report', true)}>{report.investigation.name}</Toggle></h2>
+          <button type="button" className="button button-quiet report-export-button" disabled={disabled}
+            title="Download the latest saved report as Markdown" onClick={onExport}>
+            <Download size={16} aria-hidden="true" /> Export report
+          </button>
+        </div>
         <div className="report-attribution">
           <StrategyLabel id={attribution.strategyId ?? attribution.method ?? saved.report.strategyId} strategies={strategies}
             history={history} name={attribution.strategyName ?? saved.strategyName} showMissing />
