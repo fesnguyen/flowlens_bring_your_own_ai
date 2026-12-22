@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle, ArrowDownToLine, Check, ChevronDown, ChevronRight, Copy, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Settings2, Sparkles, Sun, Trash2, Upload, X,
+  AlertCircle, ArrowDownToLine, Check, ChevronDown, ChevronRight, Copy, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Network, Settings2, Sparkles, Sun, Trash2, Upload, X,
 } from 'lucide-react';
 import { defaultResearchMethod } from '../../../shared/research_methods';
 import { activePresetStrategies, presetStrategies, type PromptStrategy } from '../../../shared/strategy';
@@ -77,6 +77,7 @@ export default function App() {
   const [confirmRemoval, setConfirmRemoval] = useState<string>();
   const [removalError, setRemovalError] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showDiagrams, setShowDiagrams] = useState(false);
   const [expansion, setExpansion] = useState<{ open: boolean }>();
   const dirtyReports = useRef(new Set<string>());
   const importInput = useRef<HTMLInputElement>(null);
@@ -336,12 +337,16 @@ export default function App() {
                   <div className="expansion-actions">
                     <button type="button" className="button button-quiet" onClick={() => setExpansion({ open: true })}>Expand All</button>
                     <button type="button" className="button button-quiet" onClick={() => setExpansion({ open: false })}>Collapse All</button>
+                    <button type="button" className="button diagram-toggle" aria-pressed={showDiagrams}
+                      onClick={() => setShowDiagrams(open => !open)}>
+                      <Network size={15} aria-hidden="true" /> {showDiagrams ? 'Hide diagrams' : 'Show diagrams'}
+                    </button>
                   </div>
                 </div> : <p className="panel-state">Select a saved investigation to open it.</p>}
                 {flows.filter(flow => selected.includes(flow.id)).map(flow => {
                   const detail = details[flow.id];
                   if (detail?.saved) return (
-                    <InvestigationExplorer key={flow.id} saved={detail.saved} strategies={availableStrategies} history={historicalStrategies} attribution={flow} disabled={Boolean(mutation)} expansion={expansion}
+                    <InvestigationExplorer key={flow.id} saved={detail.saved} strategies={availableStrategies} history={historicalStrategies} attribution={flow} disabled={Boolean(mutation)} expansion={expansion} showDiagrams={showDiagrams}
                       onSave={workspace.saveCard} onRefresh={() => workspace.loadFlow(flow.id, true)}
                       onDirty={dirty => {
                         if (dirty) dirtyReports.current.add(flow.id);

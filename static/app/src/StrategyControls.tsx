@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Copy, Download, Link2Off, Upload, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Copy, Download, Link2Off, Trash2, Upload, X } from 'lucide-react';
 import { isResearchMethod } from '../../../shared/research_methods';
 import {
   maxStrategyFileBytes, parseStrategy, type PromptStrategy, type StrategyInput, type StrategyLibrary,
@@ -75,14 +75,16 @@ export function StrategyLibraryPanel({ all, library, loading, loadError, onReloa
     }
   }
 
-  return <section className="instruction-panel strategy-panel" aria-label="Manage strategies">
+  return <section className="instruction-panel strategy-panel strategy-library" aria-label="Manage strategies">
     <div className="panel-heading">
       <h2>Manage strategies</h2>
-      <button type="button" className="button icon-button button-quiet" disabled={saving} aria-label="Close strategies"
-        onClick={onClose}><X size={16} aria-hidden="true" /></button>
+      <div className="strategy-library-toolbar">
+        <button type="button" className="button button-primary" disabled={!library || loading || saving}
+          onClick={() => input.current?.click()}><Upload size={15} aria-hidden="true" /> Import JSON</button>
+        <button type="button" className="button icon-button button-quiet" disabled={saving} aria-label="Close strategies"
+          onClick={onClose}><X size={16} aria-hidden="true" /></button>
+      </div>
     </div>
-    <button type="button" className="button button-primary" disabled={!library || loading || saving}
-      onClick={() => input.current?.click()}><Upload size={15} aria-hidden="true" /> Import strategy JSON</button>
     <input ref={input} type="file" accept=".json,application/json" hidden aria-label="Import strategy JSON file" onChange={event => {
       const file = event.currentTarget.files?.[0];
       event.currentTarget.value = '';
@@ -101,29 +103,46 @@ export function StrategyLibraryPanel({ all, library, loading, loadError, onReloa
       }}>Reload strategies</button>
     </div>}
     {message && !message.error && <p role="status">{message.text}</p>}
-    <ul className="strategy-list">
-      {all.map(strategy => {
-        return <li key={strategy.id}>
-          <button type="button" className="button button-quiet" aria-expanded={viewed?.id === strategy.id}
-            onClick={() => setViewId(viewed?.id === strategy.id ? undefined : strategy.id)}>
-            <StrategyLabel id={strategy.id} strategies={all} />
-          </button>
-          {viewed?.id === strategy.id && <div className="strategy-details">
-            <textarea readOnly rows={7} aria-label={strategy.name + ' instructions'} value={strategy.instructions} />
-            {!isResearchMethod(strategy.id) && <div className="instruction-actions">
-              <button type="button" className="button" onClick={() => downloadStrategy(strategy)}>
-                <Download size={15} aria-hidden="true" /> Download JSON
-              </button>
-              <button type="button" className="button button-danger" disabled={saving || loading} onClick={() => {
-                if (window.confirm('Remove ' + strategy.name + ' from your strategy selector?')) {
-                  void change(() => onRemove(strategy.id), 'Strategy removed.');
-                }
-              }}>Remove</button>
-            </div>}
-          </div>}
-        </li>;
-      })}
-    </ul>
+    <div className="strategy-library-groups">
+      {([
+        { label: 'Presets', items: all.filter(item => isResearchMethod(item.id)) },
+        { label: 'My strategies', items: all.filter(item => !isResearchMethod(item.id)) },
+      ]).map(({ label, items }) => (
+        <section key={label} className="strategy-library-group" aria-label={label}>
+          <h3>{label}</h3>
+          {!items.length && <p className="strategy-empty">No custom strategies yet.</p>}
+          <ul className="strategy-list">
+            {items.map(strategy => {
+              const open = viewed?.id === strategy.id;
+              const Icon = open ? ChevronDown : ChevronRight;
+              return <li key={strategy.id} className="strategy-entry">
+                <button type="button" className="strategy-entry-toggle" aria-expanded={open}
+                  onClick={() => setViewId(open ? undefined : strategy.id)}>
+                  <StrategyLabel id={strategy.id} strategies={all} />
+                  <Icon size={16} aria-hidden="true" />
+                </button>
+                {open && <div className="strategy-details">
+                  <textarea readOnly rows={7} aria-label={strategy.name + ' instructions'} value={strategy.instructions} />
+                  {!isResearchMethod(strategy.id) && <div className="instruction-actions">
+                    <button type="button" className="button button-quiet" onClick={() => downloadStrategy(strategy)}>
+                      <Download size={15} aria-hidden="true" /> Download JSON
+                    </button>
+                    <button type="button" className="button button-danger" disabled={saving || loading} onClick={() => {
+                      if (window.confirm('Remove ' + strategy.name + ' from your strategy selector?')) {
+                        void change(async () => {
+                          await onRemove(strategy.id);
+                          setViewId(undefined);
+                        }, 'Strategy removed.');
+                      }
+                    }}><Trash2 size={14} aria-hidden="true" /> Remove</button>
+                  </div>}
+                </div>}
+              </li>;
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
   </section>;
 }
 

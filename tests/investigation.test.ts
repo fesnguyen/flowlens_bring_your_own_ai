@@ -5,7 +5,7 @@ import schema from '../shared/flowlens.schema.json';
 import type { Investigation } from '../shared/inspection';
 import { mockInspection } from '../static/app/src/mockInspection';
 import { buildCopyContext, buildGeneralContext, buildInspectionMaterials } from '../static/app/src/inspection/context_builder';
-import { explorerSections, impactTargets } from '../static/app/src/inspection/flow_collection';
+import { explorerSections, impactTargets, referenceDiagramLayout } from '../static/app/src/inspection/flow_collection';
 import { applyCardChanges } from '../shared/card_edit';
 import { formatMarkdown, renderMarkdown } from '../static/app/src/inspection/markdown';
 import { parseInspection } from '../shared/import_inspection';
@@ -118,4 +118,29 @@ test('editing literal code preserves source metadata and report references', () 
   ]);
   assert.equal(result.relationships, base.relationships);
   assert.equal(base.nodes[2].content[0].text, 'original();');
+});
+
+test('reference diagrams center each primary and show the correct shared relatives', () => {
+  for (const { primary, influencing, knowledge } of explorerSections(mockInspection)) {
+    const { height, positions } = referenceDiagramLayout(primary, influencing, knowledge);
+    assert.deepEqual(positions[0], { node: primary, x: 50, y: height / 2 });
+    assert.deepEqual(positions.slice(1).map(position => position.node.id), ['device', 'routing']);
+    assert.deepEqual(positions.slice(1).map(position => position.x), [16, 84]);
+  }
+});
+
+test('reference diagram layout handles isolated targets and many relatives without stacking nodes', () => {
+  const primary = mockInspection.nodes[0];
+  const isolated = referenceDiagramLayout(primary, [], []);
+  assert.equal(isolated.positions.length, 1);
+  const relatives: Investigation['nodes'] = Array.from({ length: 17 }, (_, index) => ({
+    id: 'relative-' + index, kind: 'influencing', title: 'Relative ' + index,
+  }));
+  const { height, positions } = referenceDiagramLayout(primary, relatives, []);
+  assert.equal(positions.length, 18);
+  for (const x of [16, 84]) {
+    const ys = positions.filter(position => position.x === x).map(position => position.y);
+    assert.ok(ys.every(y => y >= 28 && y <= height - 28));
+    assert.ok(ys.slice(1).every((y, i) => y - ys[i] >= 64));
+  }
 });
