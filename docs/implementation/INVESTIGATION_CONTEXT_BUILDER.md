@@ -68,7 +68,7 @@ For improvement, ask the AI to use the selected report and original strategy to 
 
 Reuse schema loading, Jira rendering, and clipboard delivery. Render Jira and report text as delimited data. Render the starting and original strategies as material to discuss, with safe boundaries for embedded Markdown fences and headings. If the report can no longer be read, offer retry, a different report, or clearing the reference. An absent original strategy allows the report-based request to continue. Keep internal saved IDs, revision tokens, and attachment bytes out of both copied prompts.
 
-## Export Package
+## Export prompt with attachments
 
 Write the same assembled rules and strategy to `instruction.md`, the same rendered Jira context to `issue.md`, and the schema bytes to the package. Fetch attachments through the existing authorized enumeration and download flow. Record exclusions and partial failures in the manifest and keep the manual download fallback.
 

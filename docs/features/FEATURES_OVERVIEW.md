@@ -13,7 +13,7 @@ The developer selects a preset or custom strategy. They can import a strategy JS
 
 ### 1.2. Prepare and perform an investigation
 
-**Copy Investigation Prompt** and **Export Package** use the same selected strategy, shared report rules, authorized Jira context, and version 2 schema. The developer provides the materials to their preferred AI with appropriate repository access. The selected strategy guides how the AI investigates.
+**Copy Investigation Prompt** and **Export prompt with attachments** use the same selected strategy, shared report rules, authorized Jira context, and version 2 schema. The developer provides the materials to their preferred AI with appropriate repository access. The selected strategy guides how the AI investigates.
 
 ### 1.3. Deliver Investigation Report
 

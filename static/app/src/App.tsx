@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle, ArrowDownToLine, Check, ChevronDown, ChevronRight, Copy, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Network, Settings2, Sun, Trash2, Upload, X,
+  AlertCircle, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Network, Paperclip, Settings2, Sun, Trash2, Upload, X,
 } from 'lucide-react';
 import { defaultResearchMethod } from '../../../shared/research_methods';
 import { activePresetStrategies, presetStrategies, type PromptStrategy } from '../../../shared/strategy';
 import type { InvestigationSummary } from '../../../shared/workspace';
 import { InvestigationExplorer, type DiagramNavigation } from './InvestigationExplorer';
 import { ReferenceDiagramPanel } from './ReferenceDiagram';
-import { importDate, StrategyBuilderPanel, StrategyLabel, StrategyLibraryPanel } from './StrategyControls';
+import { importDate, StrategyBuilderPanel, StrategyLabel, StrategyLibraryPanel, StrategyPicker } from './StrategyControls';
 import { useInspectionActions, type InspectionAction } from './useInspectionActions';
 import { useWorkspace } from './useWorkspace';
 import { useTheme } from './useTheme';
@@ -15,7 +15,7 @@ import { Popover } from './Popover';
 
 const inspectionActions = [
   { action: 'copy', label: 'Copy Investigation Prompt', compact: 'Copy Prompt', busy: 'Copying…', icon: Copy },
-  { action: 'export', label: 'Export Package', compact: 'Export', busy: 'Exporting…', icon: ArrowDownToLine },
+  { action: 'export', label: 'Export prompt with attachments', compact: 'Export prompt with attachments', busy: 'Exporting…', icon: Paperclip },
 ] as const;
 
 function InvestigationRow({ flow, strategies, history, checked, disabled, onToggle, onRemove }: {
@@ -72,6 +72,8 @@ export default function App() {
   const { loading, listError, issueKey, details, selected, flows, library, mutation } = workspace;
   const { busy, feedback, run, dismissFeedback } = useInspectionActions();
   const [strategyId, setStrategyId] = useState<string>(defaultResearchMethod);
+  const [minimized, setMinimized] = useState(false);
+  const [compactTarget, setCompactTarget] = useState<string>();
   const [showLibrary, setShowLibrary] = useState(false);
   const [showBuilder, setShowBuilder] = useState(false);
   const [pendingImport, setPendingImport] = useState<File>();
@@ -101,11 +103,24 @@ export default function App() {
   const canImport = Boolean(issueKey && !loading && !mutation && !pendingImport);
 
   useEffect(() => {
-    if (feedback?.prompt && !showBuilder) {
+    if (feedback?.prompt && !showBuilder && !minimized) {
       promptField.current?.focus();
       promptField.current?.select();
     }
-  }, [feedback?.prompt, showBuilder]);
+  }, [feedback?.prompt, showBuilder, minimized]);
+
+  useEffect(() => {
+    if (minimized || !compactTarget) return;
+    const target = [...document.querySelectorAll<HTMLElement>('[data-report-id]')]
+      .find(element => element.dataset.reportId === compactTarget);
+    if (!target) {
+      if (details[compactTarget]?.error || !selected.includes(compactTarget)) setCompactTarget(undefined);
+      return;
+    }
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest' });
+    setCompactTarget(undefined);
+  }, [compactTarget, details, minimized, selected]);
 
   useEffect(() => {
     if (!selected.length) setShowDiagrams(false);
@@ -133,29 +148,17 @@ export default function App() {
 
   const activeNotice = workspace.notice;
   return (
-    <main className="flowlens">
+    <main className={'flowlens' + (minimized ? ' flowlens-minimized' : '')}>
       <header className="app-header">
         <div className="brand">
           <span className="brand-mark"><GitFork size={19} aria-hidden="true" /></span>
           <h1>FlowLens</h1>
-          {issueKey && <span className="issue-key">{issueKey}</span>}
-          {preview && <span className="sample-label">Preview</span>}
+          {!minimized && issueKey && <span className="issue-key">{issueKey}</span>}
+          {!minimized && preview && <span className="sample-label">Preview</span>}
         </div>
-        <label className="method-picker">
-          <span>Strategy</span>
-          <span className="strategy-select">
-            <StrategyLabel id={strategy.id} strategies={availableStrategies} />
-            <ChevronDown size={16} aria-hidden="true" />
-            <select aria-label="Strategy" title={strategy.name} value={strategy.id} disabled={Boolean(busy)}
-              onChange={event => setStrategyId(event.currentTarget.value)}>
-              <optgroup label="Presets">{activePresetStrategies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>
-              {!!customStrategies.length && <optgroup label="My strategies">
-                {customStrategies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </optgroup>}
-            </select>
-          </span>
-        </label>
-        <div className="header-actions" aria-label="Investigation actions">
+        {!minimized && <div className="header-actions" aria-label="Investigation actions">
+          <div className="prompt-actions">
+            <StrategyPicker strategies={availableStrategies} value={strategy.id} disabled={Boolean(busy)} onChange={setStrategyId} />
           {inspectionActions.map(({ action, label, compact, busy: busyLabel, icon: Icon }) => (
             <button key={action} type="button" className="button button-quiet secondary-action" aria-label={label} title={label}
               disabled={!canInspect} onClick={event => prepare(action, event.currentTarget)}>
@@ -163,6 +166,7 @@ export default function App() {
               <span className="action-label">{busy === action ? busyLabel : compact}</span>
             </button>
           ))}
+          </div>
           <button type="button" className="button button-primary import-action" disabled={!canImport} onClick={() => importInput.current?.click()}>
             <Upload size={16} aria-hidden="true" /> {mutation === 'import' ? 'Saving…' : 'Import JSON'}
           </button>
@@ -173,10 +177,6 @@ export default function App() {
           <Popover label="More actions and appearance" className="header-menu" trigger={<MoreHorizontal size={18} aria-hidden="true" />}>
             {close => <>
               <div className="overflow-actions">
-                {inspectionActions.map(({ action, label, icon: Icon }) => (
-                  <button key={action} type="button" className="menu-action" disabled={!canInspect}
-                    onClick={event => { prepare(action, event.currentTarget.closest('.popover-anchor')?.querySelector('button') ?? event.currentTarget); close(); }}><Icon size={16} aria-hidden="true" />{label}</button>
-                ))}
                 <button type="button" className="menu-action" onClick={() => { setShowLibrary(open => !open); close(); }}>
                   <Settings2 size={16} aria-hidden="true" />Manage Strategies</button>
               </div>
@@ -191,8 +191,15 @@ export default function App() {
               })}
             </>}
           </Popover>
-        </div>
-        {showLibrary && <StrategyLibraryPanel all={availableStrategies} library={library}
+        </div>}
+        <button type="button" className="button button-quiet icon-button minimize-toggle"
+          aria-label={minimized ? 'Expand FlowLens' : 'Minimize FlowLens'} title={minimized ? 'Expand FlowLens' : 'Minimize FlowLens'}
+          aria-expanded={!minimized} aria-controls="flowlens-workspace" disabled={Boolean(busy || mutation || pendingImport)}
+          onClick={() => {
+            if (!minimized) { setShowLibrary(false); setShowDiagrams(false); }
+            setMinimized(value => !value);
+          }}>{minimized ? <ChevronsUpDown size={18} aria-hidden="true" /> : <ChevronsDownUp size={18} aria-hidden="true" />}</button>
+        {!minimized && showLibrary && <StrategyLibraryPanel all={availableStrategies} library={library}
           builderBusy={Boolean(busy)} onOpenBuilder={button => {
             actionTrigger.current = button;
             dismissFeedback();
@@ -205,6 +212,26 @@ export default function App() {
             if (id) setStrategyId(id);
           }} onRemove={workspace.removeStrategy} onClose={() => setShowLibrary(false)} />}
       </header>
+      {minimized && <section className="compact-reports" aria-label="Saved reports">
+        {loading ? <p role="status">Loading reports…</p> : listError ? <p role="alert">{listError}</p>
+          : !flows.length ? <p>No reports yet.</p> : <ul className="compact-report-list">
+          {flows.map(flow => <li key={flow.id}>
+            <button type="button" className="compact-report" onClick={() => {
+              if (!selected.includes(flow.id)) workspace.toggleFlow(flow.id);
+              setCompactTarget(flow.id);
+              setMinimized(false);
+            }}>
+              <span className="compact-report-name">{flow.name}</span>
+              <StrategyLabel id={flow.strategyId ?? flow.method} strategies={availableStrategies}
+                history={historicalStrategies} name={flow.strategyName} />
+              <small>{flow.importedAt && Number.isFinite(Date.parse(flow.importedAt))
+                ? importDate.format(new Date(flow.importedAt)) : 'Unknown import date'}</small>
+              <ChevronRight size={15} aria-hidden="true" />
+            </button>
+          </li>)}
+        </ul>}
+      </section>}
+      <div id="flowlens-workspace" hidden={minimized}>
       {showBuilder && <StrategyBuilderPanel flows={flows} strategies={availableStrategies} history={historicalStrategies}
           busy={Boolean(busy)} preview={preview} feedback={feedback}
           onClose={() => setShowBuilder(false)}
@@ -374,6 +401,7 @@ export default function App() {
               </div>
             </div>
           )}
+      </div>
     </main>
   );
 }

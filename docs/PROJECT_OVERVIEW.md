@@ -148,7 +148,7 @@ Recommendations and proposed solutions are optional and must not overshadow the 
 ## 6. User Workflow
 
 1. Select a preset or import and select a strategy in FlowLens.
-2. Use **Copy Investigation Prompt** to prepare the strategy, Jira context, and version 2 output contract. Use **Export Package** when Jira attachments are needed.
+2. Use **Copy Investigation Prompt** to prepare the strategy, Jira context, and version 2 output contract. Use **Export prompt with attachments** when Jira attachments are needed.
 3. Run the investigation with the developer's preferred AI.
 4. Import the report, explore its statements, copy individual findings for deeper understanding, and track suggested actions in FlowLens.
 5. Identify what the strategy could do better.

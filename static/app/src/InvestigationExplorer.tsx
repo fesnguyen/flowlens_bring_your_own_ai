@@ -203,7 +203,7 @@ export function InvestigationExplorer({ saved, strategies, history, attribution,
 
   const reportOpen = open('report', true);
   return (
-    <section className="investigation">
+    <section className="investigation" data-report-id={saved.id} tabIndex={-1}>
       <header className="investigation-header">
         <h2>
           <Toggle open={reportOpen} onToggle={() => toggle('report', true)}>{report.investigation.name}</Toggle>

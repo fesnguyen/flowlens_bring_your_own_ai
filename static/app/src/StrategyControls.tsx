@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Copy, Download, Link2Off, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Copy, Download, Link2Off, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { isResearchMethod } from '../../../shared/research_methods';
 import {
   maxStrategyFileBytes, parseStrategy, type PromptStrategy, type StrategyInput, type StrategyLibrary,
@@ -24,6 +24,83 @@ export function StrategyLabel({ id, strategies, history = strategies, name, show
     <span className="strategy-label" data-palette={index < 0 ? 'unavailable' : index % 5} title={label}>{label}</span>
     {showMissing && index < 0 && <span className="strategy-missing"><Link2Off size={13} aria-hidden="true" /> Not found strategy</span>}
   </span>;
+}
+
+/** Accessible, styled strategy picker shared by the adjacent prompt actions. */
+export function StrategyPicker({ strategies, value, disabled, onChange }: {
+  strategies: PromptStrategy[];
+  value: string;
+  disabled: boolean;
+  onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const items = useRef(new Map<string, HTMLButtonElement>());
+  const chosen = strategies.find(strategy => strategy.id === value);
+  const focusId = useRef<string>();
+  useEffect(() => {
+    if (!open) return;
+    items.current.get(focusId.current ?? value)?.focus();
+    const dismiss = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [open, value]);
+  useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
+
+  function close(returnFocus: boolean) {
+    setOpen(false);
+    if (returnFocus) trigger.current?.focus();
+  }
+  function show(id: string) {
+    focusId.current = id;
+    setOpen(true);
+  }
+  return <div className="strategy-picker" ref={root} onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node)) close(false);
+  }}>
+    <button ref={trigger} type="button" className="strategy-picker-trigger" disabled={disabled}
+      aria-label={'Strategy: ' + (chosen?.name ?? 'Choose strategy')} aria-haspopup="menu"
+      aria-expanded={open} title={chosen?.name}
+      onClick={() => open ? close(false) : show(value)}
+      onKeyDown={event => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          show(event.key === 'ArrowDown' ? (strategies[0]?.id ?? value) : (strategies.at(-1)?.id ?? value));
+        }
+      }}>
+      <span className="strategy-picker-current"><span className="strategy-picker-label">Strategy</span>
+        <StrategyLabel id={value} strategies={strategies} /></span>
+      <ChevronDown size={16} aria-hidden="true" />
+    </button>
+    {open && <div className="strategy-picker-menu" role="menu" aria-label="Choose strategy" onKeyDown={event => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return; }
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const index = strategies.findIndex(item => items.current.get(item.id) === document.activeElement);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? strategies.length - 1
+        : event.key === 'ArrowDown' ? (index + 1) % strategies.length
+          : (index <= 0 ? strategies.length - 1 : index - 1);
+      items.current.get(strategies[next]?.id)?.focus();
+    }}>
+      {[
+        { label: 'Built-in strategies', items: strategies.filter(item => isResearchMethod(item.id)) },
+        { label: 'My strategies', items: strategies.filter(item => !isResearchMethod(item.id)) },
+      ].filter(group => group.items.length).map(group => <div key={group.label} role="group" aria-label={group.label}>
+        <p className="menu-heading">{group.label}</p>
+        {group.items.map(item => <button key={item.id} type="button" role="menuitemradio" aria-checked={item.id === value}
+          className="strategy-picker-option" ref={element => {
+            if (element) items.current.set(item.id, element);
+            else items.current.delete(item.id);
+          }} onClick={() => { onChange(item.id); close(true); }}>
+          <StrategyLabel id={item.id} strategies={strategies} />
+          {item.id === value && <Check size={15} aria-hidden="true" />}
+        </button>)}
+      </div>)}
+    </div>}
+  </div>;
 }
 
 function downloadStrategy(strategy: PromptStrategy) {
@@ -189,14 +266,19 @@ export function StrategyBuilderPanel({ flows, strategies, history, busy, preview
       event.preventDefault();
       onCopy(goal, strategies.find(strategy => strategy.id === startingId), report?.id);
     }}>
-      <label htmlFor="strategy-goal">Goal (optional)</label>
-      <textarea id="strategy-goal" rows={3} maxLength={4000} value={goal} onChange={event => setGoal(event.currentTarget.value)} />
+      <div className="builder-field builder-goal">
+        <label htmlFor="strategy-goal">Goal (optional)</label>
+        <textarea id="strategy-goal" rows={5} maxLength={4000} value={goal} onChange={event => setGoal(event.currentTarget.value)} />
+      </div>
+      <div className="builder-field">
       <label htmlFor="strategy-starting">Starting strategy (optional)</label>
       <select id="strategy-starting" value={strategies.some(strategy => strategy.id === startingId) ? startingId : ''}
         onChange={event => setStartingId(event.currentTarget.value)}>
         <option value="">None</option>
         {strategies.map(strategy => <option key={strategy.id} value={strategy.id}>{strategy.name}</option>)}
       </select>
+      </div>
+      <div className="builder-field">
       <label htmlFor="strategy-report">Reference report (optional)</label>
       <select id="strategy-report" value={report?.id ?? ''} disabled={preview} onChange={event => setReportId(event.currentTarget.value)}>
         <option value="">None</option>
@@ -204,7 +286,8 @@ export function StrategyBuilderPanel({ flows, strategies, history, busy, preview
           {flow.name}{flow.importedAt && Number.isFinite(Date.parse(flow.importedAt)) ? ' · ' + importDate.format(new Date(flow.importedAt)) : ''}
         </option>)}
       </select>
-      {report && <p role="status">{original ? <>Original strategy <StrategyLabel id={original.id} strategies={strategies} history={history} name={report.strategyName} showMissing /></> :
+      </div>
+      {report && <p className="builder-wide" role="status">{original ? <>Original strategy <StrategyLabel id={original.id} strategies={strategies} history={history} name={report.strategyName} showMissing /></> :
         'Original strategy unavailable. You can continue with the report or add a starting strategy.'}</p>}
       <button type="submit" className="button button-primary" disabled={busy}>
         <Copy size={15} aria-hidden="true" /> {busy ? 'Preparing…' : 'Copy Strategy Builder Prompt'}

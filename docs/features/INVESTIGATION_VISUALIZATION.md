@@ -14,6 +14,10 @@ The Investigation Explorer helps developers understand what determines each Jira
 - Provide **Show diagrams / Hide diagrams** at the top right. Diagrams start hidden and appear together in a nonmodal, translucent, independently scrollable reference dialog at the top right of the Explorer (about 70% of its width, widening on narrow panels). The dialog overlays the report list without shifting its layout. Show one primary-centered diagram per target and its directly related influencing and knowledge nodes for each selected report. Show names only. Clicking a node closes the dialog, opens and focuses its corresponding card. Card expansion and diagram visibility are independent.
 - Use `implementation` and `relatedKnowledge` relationships for related-node navigation and technical references. Preserve descriptions and direction where relevant. Related knowledge communicates technical relevance. Relative-impact navigation follows the explicit impact references, including targets without a direct relationship. Keep any scenario-specific execution sequence inside the relevant card.
 
+## Compact workspace mode
+
+Provide a top-header control to minimize and restore FlowLens. In minimized mode show only the logo, name, restore control and compact read-only saved report list. Clicking a report restores the workspace and opens/focuses that report. Preserve selected reports, card expansion and any unsaved drafts while minimized. Hide prompt controls, diagrams and other workspace panels; no report data or preferences are changed. The compact list scrolls when long.
+
 ## Self-contained cards
 
 Cards display applicable, available content inline. Common content includes title, description, evidence, warnings, uncertainties, and related references. Primary cards explain expected and observed behavior and where it is produced. Influencing cards explain responsibilities, execution scenarios, and effects on targets. Knowledge cards explain technical concepts, applicability, and supporting sources. Show relative impacts and their assessment status where supplied.

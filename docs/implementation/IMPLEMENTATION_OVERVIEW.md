@@ -31,7 +31,7 @@ The external AI remains outside the FlowLens application architecture.
 
 The frontend retrieves Jira issue context through the Forge resolver.
 
-The Investigation Context Builder combines shared report rules, the selected strategy, authorized issue context, and the v2 schema for **Copy Investigation Prompt** and **Export Package**. A separate template for **Copy Strategy Builder Prompt** uses the same schema and report semantics. It adds authoring guidance and, when a saved report is selected, authorized issue and report context and available historical strategy information.
+The Investigation Context Builder combines shared report rules, the selected strategy, authorized issue context, and the v2 schema for **Copy Investigation Prompt** and **Export prompt with attachments**. A separate template for **Copy Strategy Builder Prompt** uses the same schema and report semantics. It adds authoring guidance and, when a saved report is selected, authorized issue and report context and available historical strategy information.
 
 ### 3.2. External Investigation
 

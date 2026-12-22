@@ -24,4 +24,4 @@ The preview uses the same parser and name allocation. Extend it to exercise meta
 
 ## Planned saved report export
 
-Fetch the authorized saved investigation by ID and serialize only its validated report using the [version 2 contract](../../shared/flowlens.schema.json). Supply the current authorized issue key so the download can be re-imported after an issue rename. The report retains its optional strategy ID and omits storage metadata. Surface failures through workspace feedback. **Export Package** is the separate AI-input delivery action described in [Investigation Context Builder](INVESTIGATION_CONTEXT_BUILDER.md).
+Fetch the authorized saved investigation by ID and serialize only its validated report using the [version 2 contract](../../shared/flowlens.schema.json). Supply the current authorized issue key so the download can be re-imported after an issue rename. The report retains its optional strategy ID and omits storage metadata. Surface failures through workspace feedback. **Export prompt with attachments** is the separate AI-input delivery action described in [Investigation Context Builder](INVESTIGATION_CONTEXT_BUILDER.md).
