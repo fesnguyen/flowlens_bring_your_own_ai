@@ -5,6 +5,7 @@ import type { InvestigationSummary, SavedInvestigation } from '../../../shared/w
 import { CardEditor, type SaveCard } from './CardEditor';
 import { CardContent } from './CardContent';
 import { Markdown } from './Markdown';
+import { ReferenceDiagram } from './ReferenceDiagram';
 import { StrategyLabel } from './StrategyControls';
 import type { PromptStrategy } from '../../../shared/strategy';
 import { explorerSections, impactTargets } from './inspection/flow_collection';
@@ -57,13 +58,14 @@ function Summary({ report }: { report: Investigation }) {
   );
 }
 
-export function InvestigationExplorer({ saved, strategies, history, attribution, disabled, expansion, onDirty, onSave, onRefresh }: {
+export function InvestigationExplorer({ saved, strategies, history, attribution, disabled, expansion, showDiagrams, onDirty, onSave, onRefresh }: {
   saved: SavedInvestigation;
   strategies: PromptStrategy[];
   history: PromptStrategy[];
   attribution: InvestigationSummary;
   disabled: boolean;
   expansion?: { open: boolean };
+  showDiagrams: boolean;
   onDirty: (dirty: boolean) => void;
   onSave: SaveCard;
   onRefresh: () => Promise<SavedInvestigation | undefined>;
@@ -195,6 +197,12 @@ export function InvestigationExplorer({ saved, strategies, history, attribution,
             history={history} name={attribution.strategyName ?? saved.strategyName} showMissing />
         </div>
       </header>
+      {showDiagrams && <div className="report-diagrams">
+        {sections.map(({ primary, influencing, knowledge }) => (
+          <ReferenceDiagram key={primary.id} primary={primary} influencing={influencing} knowledge={knowledge}
+            onNavigate={id => navigate(id, primary.id)} />
+        ))}
+      </div>}
       <div className="investigation-body" hidden={!reportOpen}>
         <Summary report={report} />
         {sections.map(({ primary, influencing, knowledge }) => {

@@ -22,3 +22,26 @@ export function explorerSections(report: Investigation) {
   }
   return sections;
 }
+
+/** Balanced, collision-free columns around the primary; coordinates are percent and pixels. */
+export function referenceDiagramLayout(
+  primary: Investigation['nodes'][number],
+  influencing: Investigation['nodes'],
+  knowledge: Investigation['nodes'],
+) {
+  const relatives = [...new Map([...influencing, ...knowledge].map(node => [node.id, node])).values()]
+    .filter(node => node.id !== primary.id);
+  const rows = Math.ceil(relatives.length / 2);
+  const height = Math.max(136, rows * 64 + 24);
+  const positions = [{ node: primary, x: 50, y: height / 2 }];
+  for (const [index, node] of relatives.entries()) {
+    const side = index % 2;
+    const count = side === 0 ? rows : Math.floor(relatives.length / 2);
+    positions.push({
+      node,
+      x: side === 0 ? 16 : 84,
+      y: height / 2 + (Math.floor(index / 2) - (count - 1) / 2) * 64,
+    });
+  }
+  return { height, positions };
+}
