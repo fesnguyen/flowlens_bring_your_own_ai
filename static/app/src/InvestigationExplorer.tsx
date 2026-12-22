@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronRight, Network, Pencil, Target } from 'lucide-react';
 import type { Investigation, InvestigationNode } from '../../../shared/inspection';
 import type { InvestigationSummary, SavedInvestigation } from '../../../shared/workspace';
@@ -6,12 +6,12 @@ import { CardEditor, type SaveCard } from './CardEditor';
 import { CardContent } from './CardContent';
 import { Markdown } from './Markdown';
 import { ProseStatement } from './Statement';
-import { ReferenceDiagram } from './ReferenceDiagram';
 import { StrategyLabel } from './StrategyControls';
 import type { PromptStrategy } from '../../../shared/strategy';
 import { explorerSections, impactTargets } from './inspection/flow_collection';
 
 type Group = 'influencing' | 'knowledge';
+export type DiagramNavigation = { reportId: string; primaryId: string; nodeId: string };
 
 function occurrence(primary: string, node: string) {
   return JSON.stringify([primary, node]);
@@ -60,14 +60,15 @@ function Summary({ report }: { report: Investigation }) {
   );
 }
 
-export function InvestigationExplorer({ saved, strategies, history, attribution, disabled, expansion, showDiagrams, onDirty, onSave, onRefresh }: {
+export function InvestigationExplorer({ saved, strategies, history, attribution, disabled, expansion, navigation, onNavigationHandled, onDirty, onSave, onRefresh }: {
   saved: SavedInvestigation;
   strategies: PromptStrategy[];
   history: PromptStrategy[];
   attribution: InvestigationSummary;
   disabled: boolean;
   expansion?: { open: boolean };
-  showDiagrams: boolean;
+  navigation?: DiagramNavigation;
+  onNavigationHandled: () => void;
   onDirty: (dirty: boolean) => void;
   onSave: SaveCard;
   onRefresh: () => Promise<SavedInvestigation | undefined>;
@@ -99,7 +100,7 @@ export function InvestigationExplorer({ saved, strategies, history, attribution,
     setExpandDefault(expansion.open);
   }, [expansion]);
 
-  function navigate(nodeId: string, from: string) {
+  const navigate = useCallback((nodeId: string, from: string) => {
     const contains = (section: typeof sections[number]) =>
       section.primary.id === nodeId || section.influencing.some(node => node.id === nodeId)
         || section.knowledge.some(node => node.id === nodeId);
@@ -114,7 +115,15 @@ export function InvestigationExplorer({ saved, strategies, history, attribution,
       [key + ':body']: true,
     }));
     setFocus({ key });
-  }
+  }, [sections]);
+
+  const previousNavigation = useRef<DiagramNavigation>();
+  useEffect(() => {
+    if (!navigation || navigation.reportId !== saved.id || navigation === previousNavigation.current) return;
+    previousNavigation.current = navigation;
+    navigate(navigation.nodeId, navigation.primaryId);
+    onNavigationHandled();
+  }, [navigation, saved.id, navigate, onNavigationHandled]);
 
   useEffect(() => {
     if (!focus) return;
@@ -204,12 +213,6 @@ export function InvestigationExplorer({ saved, strategies, history, attribution,
             history={history} name={attribution.strategyName ?? saved.strategyName} showMissing />
         </div>
       </header>
-      {showDiagrams && <div className="report-diagrams">
-        {sections.map(({ primary, influencing, knowledge }) => (
-          <ReferenceDiagram key={primary.id} primary={primary} influencing={influencing} knowledge={knowledge}
-            onNavigate={id => navigate(id, primary.id)} />
-        ))}
-      </div>}
       <div className="investigation-body" hidden={!reportOpen}>
         <Summary report={report} />
         {sections.map(({ primary, influencing, knowledge }) => {

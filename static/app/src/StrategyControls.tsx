@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Copy, Download, Link2Off, Trash2, Upload, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, Copy, Download, Link2Off, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { isResearchMethod } from '../../../shared/research_methods';
 import {
   maxStrategyFileBytes, parseStrategy, type PromptStrategy, type StrategyInput, type StrategyLibrary,
@@ -42,11 +42,13 @@ function downloadStrategy(strategy: PromptStrategy) {
   }
 }
 
-export function StrategyLibraryPanel({ all, library, loading, loadError, onReload, onAdd, onRemove, onClose }: {
+export function StrategyLibraryPanel({ all, library, loading, loadError, builderBusy, onOpenBuilder, onReload, onAdd, onRemove, onClose }: {
   all: PromptStrategy[];
   library?: StrategyLibrary;
   loading: boolean;
   loadError?: string;
+  builderBusy: boolean;
+  onOpenBuilder: (button: HTMLButtonElement) => void;
   onReload: () => Promise<void>;
   onAdd: (strategy: StrategyInput) => Promise<void>;
   onRemove: (id: string) => Promise<void>;
@@ -57,7 +59,8 @@ export function StrategyLibraryPanel({ all, library, loading, loadError, onReloa
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ error?: boolean; text: string }>();
   const [viewId, setViewId] = useState<string>();
-  const viewed = all.find(item => item.id === viewId);
+  const custom = all.filter(item => !isResearchMethod(item.id));
+  const viewed = custom.find(item => item.id === viewId);
 
   async function change(operation: () => Promise<void>, success: string) {
     if (lock.current) return;
@@ -79,8 +82,10 @@ export function StrategyLibraryPanel({ all, library, loading, loadError, onReloa
     <div className="panel-heading">
       <h2>Manage strategies</h2>
       <div className="strategy-library-toolbar">
+        <button type="button" className="button" disabled={builderBusy || saving}
+          onClick={event => onOpenBuilder(event.currentTarget)}><Sparkles size={15} aria-hidden="true" /> Strategy Builder</button>
         <button type="button" className="button button-primary" disabled={!library || loading || saving}
-          onClick={() => input.current?.click()}><Upload size={15} aria-hidden="true" /> Import JSON</button>
+          onClick={() => input.current?.click()}><Upload size={15} aria-hidden="true" /> Import Strategy</button>
         <button type="button" className="button icon-button button-quiet" disabled={saving} aria-label="Close strategies"
           onClick={onClose}><X size={16} aria-hidden="true" /></button>
       </div>
@@ -103,69 +108,82 @@ export function StrategyLibraryPanel({ all, library, loading, loadError, onReloa
       }}>Reload strategies</button>
     </div>}
     {message && !message.error && <p role="status">{message.text}</p>}
-    <div className="strategy-library-groups">
-      {([
-        { label: 'Presets', items: all.filter(item => isResearchMethod(item.id)) },
-        { label: 'My strategies', items: all.filter(item => !isResearchMethod(item.id)) },
-      ]).map(({ label, items }) => (
-        <section key={label} className="strategy-library-group" aria-label={label}>
-          <h3>{label}</h3>
-          {!items.length && <p className="strategy-empty">No custom strategies yet.</p>}
-          <ul className="strategy-list">
-            {items.map(strategy => {
-              const open = viewed?.id === strategy.id;
-              const Icon = open ? ChevronDown : ChevronRight;
-              return <li key={strategy.id} className="strategy-entry">
-                <button type="button" className="strategy-entry-toggle" aria-expanded={open}
-                  onClick={() => setViewId(open ? undefined : strategy.id)}>
-                  <StrategyLabel id={strategy.id} strategies={all} />
-                  <Icon size={16} aria-hidden="true" />
+    <section className="strategy-library-group" aria-label="My strategies">
+      {!custom.length && !loading && <p className="strategy-empty">No custom strategies yet.</p>}
+      <ul className="strategy-list">
+        {custom.map(strategy => {
+          const open = viewed?.id === strategy.id;
+          const Icon = open ? ChevronDown : ChevronRight;
+          return <li key={strategy.id} className="strategy-entry">
+            <button type="button" className="strategy-entry-toggle" aria-expanded={open}
+              onClick={() => setViewId(open ? undefined : strategy.id)}>
+              <StrategyLabel id={strategy.id} strategies={all} />
+              <Icon size={16} aria-hidden="true" />
+            </button>
+            {open && <div className="strategy-details">
+              <textarea readOnly rows={7} aria-label={strategy.name + ' instructions'} value={strategy.instructions} />
+              <div className="instruction-actions">
+                <button type="button" className="button button-quiet" onClick={() => downloadStrategy(strategy)}>
+                  <Download size={15} aria-hidden="true" /> Download JSON
                 </button>
-                {open && <div className="strategy-details">
-                  <textarea readOnly rows={7} aria-label={strategy.name + ' instructions'} value={strategy.instructions} />
-                  {!isResearchMethod(strategy.id) && <div className="instruction-actions">
-                    <button type="button" className="button button-quiet" onClick={() => downloadStrategy(strategy)}>
-                      <Download size={15} aria-hidden="true" /> Download JSON
-                    </button>
-                    <button type="button" className="button button-danger" disabled={saving || loading} onClick={() => {
-                      if (window.confirm('Remove ' + strategy.name + ' from your strategy selector?')) {
-                        void change(async () => {
-                          await onRemove(strategy.id);
-                          setViewId(undefined);
-                        }, 'Strategy removed.');
-                      }
-                    }}><Trash2 size={14} aria-hidden="true" /> Remove</button>
-                  </div>}
-                </div>}
-              </li>;
-            })}
-          </ul>
-        </section>
-      ))}
-    </div>
+                <button type="button" className="button button-danger" disabled={saving || loading} onClick={() => {
+                  if (window.confirm('Remove ' + strategy.name + ' from your strategy selector?')) {
+                    void change(async () => {
+                      await onRemove(strategy.id);
+                      setViewId(undefined);
+                    }, 'Strategy removed.');
+                  }
+                }}><Trash2 size={14} aria-hidden="true" /> Remove</button>
+              </div>
+            </div>}
+          </li>;
+        })}
+      </ul>
+    </section>
   </section>;
 }
 
-export function StrategyBuilderPanel({ flows, strategies, history, busy, preview, onClose, onCopy }: {
+export function StrategyBuilderPanel({ flows, strategies, history, busy, preview, feedback, onClose, onCopy }: {
   flows: InvestigationSummary[];
   strategies: PromptStrategy[];
   history: PromptStrategy[];
   busy: boolean;
   preview: boolean;
+  feedback?: { message: string; error?: boolean; prompt?: string };
   onClose: () => void;
   onCopy: (goal: string, starting?: PromptStrategy, reportId?: string) => void;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const fallback = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => { element?.close(); };
+  }, []);
+  useEffect(() => {
+    if (feedback?.prompt) {
+      fallback.current?.focus();
+      fallback.current?.select();
+    }
+  }, [feedback?.prompt]);
   const [goal, setGoal] = useState('');
   const [startingId, setStartingId] = useState('');
   const [reportId, setReportId] = useState('');
   const report = flows.find(flow => flow.id === reportId);
   const original = history.find(strategy => strategy.id === (report?.strategyId ?? report?.method));
 
-  return <section className="instruction-panel strategy-panel" aria-label="Strategy builder">
+  function closeBuilder() {
+    if (busy) return;
+    dialog.current?.close();
+    onClose();
+  }
+
+  return <dialog ref={dialog} className="strategy-builder-dialog strategy-panel" aria-labelledby="strategy-builder-title"
+    onCancel={event => { event.preventDefault(); closeBuilder(); }}>
     <div className="panel-heading">
-      <h2>Strategy builder</h2>
+      <h2 id="strategy-builder-title">Strategy Builder</h2>
       <button type="button" className="button icon-button button-quiet" disabled={busy} aria-label="Close strategy builder"
-        onClick={onClose}><X size={16} aria-hidden="true" /></button>
+        onClick={closeBuilder}><X size={16} aria-hidden="true" /></button>
     </div>
     <form onSubmit={event => {
       event.preventDefault();
@@ -192,5 +210,8 @@ export function StrategyBuilderPanel({ flows, strategies, history, busy, preview
         <Copy size={15} aria-hidden="true" /> {busy ? 'Preparing…' : 'Copy Strategy Builder Prompt'}
       </button>
     </form>
-  </section>;
+    {feedback && <div className={'builder-feedback' + (feedback.error ? ' error-text' : '')}
+      role={feedback.error ? 'alert' : 'status'}>{feedback.message}</div>}
+    {feedback?.prompt && <label>Prompt<textarea ref={fallback} readOnly rows={5} value={feedback.prompt} /></label>}
+  </dialog>;
 }

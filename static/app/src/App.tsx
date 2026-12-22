@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle, ArrowDownToLine, Check, ChevronDown, ChevronRight, Copy, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Network, Settings2, Sparkles, Sun, Trash2, Upload, X,
+  AlertCircle, ArrowDownToLine, Check, ChevronDown, ChevronRight, Copy, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Network, Settings2, Sun, Trash2, Upload, X,
 } from 'lucide-react';
 import { defaultResearchMethod } from '../../../shared/research_methods';
 import { activePresetStrategies, presetStrategies, type PromptStrategy } from '../../../shared/strategy';
 import type { InvestigationSummary } from '../../../shared/workspace';
-import { InvestigationExplorer } from './InvestigationExplorer';
+import { InvestigationExplorer, type DiagramNavigation } from './InvestigationExplorer';
+import { ReferenceDiagramPanel } from './ReferenceDiagram';
 import { importDate, StrategyBuilderPanel, StrategyLabel, StrategyLibraryPanel } from './StrategyControls';
 import { useInspectionActions, type InspectionAction } from './useInspectionActions';
 import { useWorkspace } from './useWorkspace';
@@ -78,6 +79,8 @@ export default function App() {
   const [removalError, setRemovalError] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showDiagrams, setShowDiagrams] = useState(false);
+  const [diagramNavigation, setDiagramNavigation] = useState<DiagramNavigation>();
+  const diagramTrigger = useRef<HTMLButtonElement>(null);
   const [expansion, setExpansion] = useState<{ open: boolean }>();
   const dirtyReports = useRef(new Set<string>());
   const importInput = useRef<HTMLInputElement>(null);
@@ -98,11 +101,15 @@ export default function App() {
   const canImport = Boolean(issueKey && !loading && !mutation && !pendingImport);
 
   useEffect(() => {
-    if (feedback?.prompt) {
+    if (feedback?.prompt && !showBuilder) {
       promptField.current?.focus();
       promptField.current?.select();
     }
-  }, [feedback?.prompt]);
+  }, [feedback?.prompt, showBuilder]);
+
+  useEffect(() => {
+    if (!selected.length) setShowDiagrams(false);
+  }, [selected.length]);
 
   useEffect(() => {
     const confirmLeave = (event: BeforeUnloadEvent) => {
@@ -156,11 +163,6 @@ export default function App() {
               <span className="action-label">{busy === action ? busyLabel : compact}</span>
             </button>
           ))}
-          <button type="button" className="button button-quiet secondary-action" aria-expanded={showBuilder}
-            aria-label="Strategy Builder" title="Strategy Builder" disabled={Boolean(busy)} onClick={event => {
-              actionTrigger.current = event.currentTarget;
-              setShowBuilder(open => !open);
-            }}><Sparkles size={16} aria-hidden="true" /><span className="action-label">Builder</span></button>
           <button type="button" className="button button-primary import-action" disabled={!canImport} onClick={() => importInput.current?.click()}>
             <Upload size={16} aria-hidden="true" /> {mutation === 'import' ? 'Saving…' : 'Import JSON'}
           </button>
@@ -175,9 +177,6 @@ export default function App() {
                   <button key={action} type="button" className="menu-action" disabled={!canInspect}
                     onClick={event => { prepare(action, event.currentTarget.closest('.popover-anchor')?.querySelector('button') ?? event.currentTarget); close(); }}><Icon size={16} aria-hidden="true" />{label}</button>
                 ))}
-                <button type="button" className="menu-action" disabled={Boolean(busy)} onClick={event => {
-                  actionTrigger.current = event.currentTarget.closest('.popover-anchor')?.querySelector('button') ?? event.currentTarget; setShowBuilder(open => !open); close();
-                }}><Sparkles size={16} aria-hidden="true" />Strategy Builder</button>
                 <button type="button" className="menu-action" onClick={() => { setShowLibrary(open => !open); close(); }}>
                   <Settings2 size={16} aria-hidden="true" />Manage Strategies</button>
               </div>
@@ -194,6 +193,11 @@ export default function App() {
           </Popover>
         </div>
         {showLibrary && <StrategyLibraryPanel all={availableStrategies} library={library}
+          builderBusy={Boolean(busy)} onOpenBuilder={button => {
+            actionTrigger.current = button;
+            dismissFeedback();
+            setShowBuilder(true);
+          }}
           loading={workspace.libraryLoading}
           loadError={workspace.libraryError} onReload={workspace.retryLibrary}
           onAdd={async input => {
@@ -201,12 +205,10 @@ export default function App() {
             if (id) setStrategyId(id);
           }} onRemove={workspace.removeStrategy} onClose={() => setShowLibrary(false)} />}
       </header>
-      {showBuilder && <div className="builder-panel">
-        <StrategyBuilderPanel flows={flows} strategies={availableStrategies} history={historicalStrategies}
-          busy={Boolean(busy)} preview={preview}
-          onClose={() => { setShowBuilder(false); actionTrigger.current?.focus(); }}
-          onCopy={(goal, starting, reportId) => void run('builder', { goal, starting, reportId, strategies: historicalStrategies })} />
-      </div>}
+      {showBuilder && <StrategyBuilderPanel flows={flows} strategies={availableStrategies} history={historicalStrategies}
+          busy={Boolean(busy)} preview={preview} feedback={feedback}
+          onClose={() => setShowBuilder(false)}
+          onCopy={(goal, starting, reportId) => void run('builder', { goal, starting, reportId, strategies: historicalStrategies })} />}
 
       <input ref={importInput} type="file" accept=".json,application/json" hidden aria-label="Import FlowLens analysis JSON"
         onChange={event => {
@@ -255,7 +257,7 @@ export default function App() {
             onClick={workspace.dismissNotice}><X size={15} aria-hidden="true" /></button>
         </div>
       )}
-      {(feedback || busy) && (
+      {!showBuilder && (feedback || busy) && (
         <div className={`feedback ${feedback?.error ? 'feedback-error' : feedback ? 'feedback-success' : ''}`}
           role={feedback?.error ? 'alert' : 'status'}>
           <span>{feedback?.message ?? (busy === 'builder' ? 'Preparing strategy builder prompt…' : busy === 'copy' ? 'Preparing investigation prompt…' : 'Preparing package…')}</span>
@@ -267,7 +269,7 @@ export default function App() {
             }}><X size={15} aria-hidden="true" /></button>}
         </div>
       )}
-      {feedback?.prompt && (
+      {!showBuilder && feedback?.prompt && (
         <div className="inspection-prompt-fallback">
           <label htmlFor="inspection-prompt">Prompt</label>
           <textarea id="inspection-prompt" ref={promptField} readOnly rows={5} value={feedback.prompt} />
@@ -331,33 +333,45 @@ export default function App() {
                   )}
                 </div>
               </aside>
-              <section className="explorer-workspace" aria-label="Investigation Explorer">
-                {selected.length ? <div className="explorer-heading">
-                  <h2>Investigation Explorer</h2>
-                  <div className="expansion-actions">
-                    <button type="button" className="button button-quiet" onClick={() => setExpansion({ open: true })}>Expand All</button>
-                    <button type="button" className="button button-quiet" onClick={() => setExpansion({ open: false })}>Collapse All</button>
-                    <button type="button" className="button diagram-toggle" aria-pressed={showDiagrams}
-                      onClick={() => setShowDiagrams(open => !open)}>
-                      <Network size={15} aria-hidden="true" /> {showDiagrams ? 'Hide diagrams' : 'Show diagrams'}
-                    </button>
-                  </div>
-                </div> : <p className="panel-state">Select a saved investigation to open it.</p>}
-                {flows.filter(flow => selected.includes(flow.id)).map(flow => {
-                  const detail = details[flow.id];
-                  if (detail?.saved) return (
-                    <InvestigationExplorer key={flow.id} saved={detail.saved} strategies={availableStrategies} history={historicalStrategies} attribution={flow} disabled={Boolean(mutation)} expansion={expansion} showDiagrams={showDiagrams}
-                      onSave={workspace.saveCard} onRefresh={() => workspace.loadFlow(flow.id, true)}
-                      onDirty={dirty => {
-                        if (dirty) dirtyReports.current.add(flow.id);
-                        else dirtyReports.current.delete(flow.id);
-                      }} />
-                  );
-                  return detail?.error
-                    ? <ErrorState key={flow.id} message={flow.name + ' · ' + detail.error} onRetry={() => void workspace.loadFlow(flow.id)} />
-                    : <LoadingState key={flow.id} message={'Loading ' + flow.name + '…'} />;
-                })}
-              </section>
+              <div className="explorer-shell">
+                <section className="explorer-workspace" aria-label="Investigation Explorer">
+                  {selected.length ? <div className="explorer-heading">
+                    <h2>Investigation Explorer</h2>
+                    <div className="expansion-actions">
+                      <button type="button" className="button button-quiet" onClick={() => setExpansion({ open: true })}>Expand All</button>
+                      <button type="button" className="button button-quiet" onClick={() => setExpansion({ open: false })}>Collapse All</button>
+                      <button ref={diagramTrigger} type="button" className="button diagram-toggle" aria-expanded={showDiagrams}
+                        aria-pressed={showDiagrams} aria-controls={showDiagrams ? 'reference-diagram-panel' : undefined}
+                        onClick={() => setShowDiagrams(open => !open)}>
+                        <Network size={15} aria-hidden="true" /> {showDiagrams ? 'Hide diagrams' : 'Show diagrams'}
+                      </button>
+                    </div>
+                  </div> : <p className="panel-state">Select a saved investigation to open it.</p>}
+                  {flows.filter(flow => selected.includes(flow.id)).map(flow => {
+                    const detail = details[flow.id];
+                    if (detail?.saved) return (
+                      <InvestigationExplorer key={flow.id} saved={detail.saved} strategies={availableStrategies} history={historicalStrategies} attribution={flow} disabled={Boolean(mutation)} expansion={expansion} navigation={diagramNavigation} onNavigationHandled={() => setDiagramNavigation(undefined)}
+                        onSave={workspace.saveCard} onRefresh={() => workspace.loadFlow(flow.id, true)}
+                        onDirty={dirty => {
+                          if (dirty) dirtyReports.current.add(flow.id);
+                          else dirtyReports.current.delete(flow.id);
+                        }} />
+                    );
+                    return detail?.error
+                      ? <ErrorState key={flow.id} message={flow.name + ' · ' + detail.error} onRetry={() => void workspace.loadFlow(flow.id)} />
+                      : <LoadingState key={flow.id} message={'Loading ' + flow.name + '…'} />;
+                  })}
+                </section>
+              {showDiagrams && selected.length > 0 && <ReferenceDiagramPanel
+                reports={flows.filter(flow => selected.includes(flow.id)).map(flow => ({
+                  id: flow.id, name: flow.name, saved: details[flow.id]?.saved, error: details[flow.id]?.error,
+                }))}
+                onClose={() => { setShowDiagrams(false); diagramTrigger.current?.focus(); }}
+                onNavigate={(reportId, primaryId, nodeId) => {
+                  setShowDiagrams(false);
+                  setDiagramNavigation({ reportId, primaryId, nodeId });
+                }} />}
+              </div>
             </div>
           )}
     </main>

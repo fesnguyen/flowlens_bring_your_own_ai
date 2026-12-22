@@ -5,7 +5,7 @@
 
 ## Prompting strategy management
 
-A prompting strategy is a reusable name and instruction body. The selector offers FlowLens presets and strategies imported from JSON into the current user's private library for the Jira site. Users can read, download, and remove their imported strategies. Removal hides the strategy from new selections and retains its original contents for report references. Importing the same JSON makes it selectable again. To use revised instructions, import a new JSON file. A colleague can ask for the strategy JSON and import their own copy.
+A prompting strategy is a reusable name and instruction body. The selector offers FlowLens presets and strategies imported from JSON into the current user's private library for the Jira site. Manage Strategies lists only imported custom strategies and provides adjacent Strategy Builder and Import Strategy actions. Built-in presets remain available from the main strategy selector and as optional starting strategies in the Builder, not in the management list. Users can read, download, and remove their imported strategies. Removal hides the strategy from new selections and retains its original contents for report references. Importing the same JSON makes it selectable again. To use revised instructions, import a new JSON file. A colleague can ask for the strategy JSON and import their own copy.
 
 Each released developer preset revision has its own immutable ID, name, and instructions. The selector shows the current revision. Earlier revisions remain available for reports that reference their IDs.
 
@@ -17,7 +17,7 @@ FlowLens defines the report structure, node and relationship semantics, evidence
 
 ## Copy Strategy Builder Prompt
 
-Prepare a request for the user's AI to help author a reusable strategy. In both scenarios, include FlowLens's purpose and capabilities, the complete v2 schema, report semantics, and instructions for collaborating with the user. Ask the AI to help the user articulate their investigation goals, preferences, rules, and methodology. The result is a strategy JSON file with `name` and `instructions` that the user can review and import.
+Open Strategy Builder from Manage Strategies in a modal dialog without inserting a section above reports. Prepare a request for the user's AI to help author a reusable strategy. In both scenarios, include FlowLens's purpose and capabilities, the complete v2 schema, report semantics, and instructions for collaborating with the user. Ask the AI to help the user articulate their investigation goals, preferences, rules, and methodology. The result is a strategy JSON file with `name` and `instructions` that the user can review and import.
 
 | Scenario | Context | What the user and AI work on |
 |---|---|---|
