@@ -1,3 +1,4 @@
+import { useConfirmation } from './Confirmation';
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronRight, Copy, Download, Layers3, Link2Off, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { isResearchMethod } from '../../../shared/research_methods';
@@ -133,6 +134,7 @@ export function StrategyLibraryPanel({ all, library, loading, loadError, builder
   onRemove: (id: string) => Promise<void>;
   onClose: () => void;
 }) {
+  const ask = useConfirmation();
   const input = useRef<HTMLInputElement>(null);
   const lock = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -210,8 +212,8 @@ export function StrategyLibraryPanel({ all, library, loading, loadError, builder
                 <button type="button" className="button button-quiet" onClick={() => downloadStrategy(strategy)}>
                   <Download size={15} aria-hidden="true" /> Download JSON
                 </button>
-                <button type="button" className="button button-danger" disabled={saving || loading} onClick={() => {
-                  if (window.confirm('Remove ' + strategy.name + ' from your strategy selector?')) {
+                <button type="button" className="button button-danger" disabled={saving || loading} onClick={async () => {
+                  if (await ask({ title: 'Remove strategy?', message: 'Remove ' + strategy.name + ' from your strategy selector? Existing reports keep their attribution.', confirmLabel: 'Remove' })) {
                     void change(async () => {
                       await onRemove(strategy.id);
                       setViewId(undefined);

@@ -204,7 +204,7 @@ export function investigationStorage(store: InvestigationStore) {
     },
 
     async save(scope: IssueScope, id: string, nodeId: unknown, revision: string, changes: unknown): Promise<SavedInvestigation> {
-      if (typeof nodeId !== 'string' || !nodeId || jsonBytes({ id, nodeId, revision, changes }) > maxCardSavePayloadBytes) {
+      if ((nodeId !== null && (typeof nodeId !== 'string' || !nodeId)) || jsonBytes({ id, nodeId, revision, changes }) > maxCardSavePayloadBytes) {
         throw new WorkspaceError('The card edit is invalid or exceeds the 450 KB request limit.');
       }
 
@@ -220,7 +220,11 @@ export function investigationStorage(store: InvestigationStore) {
           throw new WorkspaceError('This investigation changed in another tab. Reload it and review your draft.', true);
         }
         try {
+          const previousName = saved.report.investigation.name;
           saved.report = applyCardChanges(saved.report, nodeId, changes);
+          if (saved.report.investigation.name !== previousName) {
+            saved.report.investigation.name = availableInvestigationName(saved.report.investigation.name, directory.data.flows.filter(flow => flow.id !== id));
+          }
         } catch (error) {
           if (error instanceof Error) throw new WorkspaceError(error.message);
           throw error;
@@ -228,7 +232,7 @@ export function investigationStorage(store: InvestigationStore) {
         const value = record(saved);
         // All report mutations advance the directory guard, including edits with identical summaries.
         if (await store.commit(prefix, directory.revision, [
-          { key: prefix, value: record(directory.data) },
+          { key: prefix, value: record({ flows: directory.data.flows.map(flow => flow.id === id ? summarizeInvestigation(saved) : flow) }) },
           { key, value },
         ])) return { ...saved, revision: value.revision };
       }

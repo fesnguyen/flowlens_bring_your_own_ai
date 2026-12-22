@@ -1,7 +1,10 @@
 import { validateInspection } from './import_inspection';
 import type { ActionStatus, ContentBlock, Investigation, InvestigationNode } from './inspection';
 
+export type TextEdit = { path: (string | number)[]; value: string | null };
+
 export type CardChanges = {
+  textEdits?: TextEdit[];
   title?: string;
   subheader?: string | null;
   expectedBehavior?: string | null;
@@ -12,7 +15,7 @@ export type CardChanges = {
   actionProgress?: { index: number; status: ActionStatus };
 };
 
-export type CardSave = { id: string; nodeId: string; revision: string; changes: CardChanges };
+export type CardSave = { id: string; nodeId: string | null; revision: string; changes: CardChanges };
 
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -45,8 +48,68 @@ function editBlocks(previous: ContentBlock[], changes: unknown): ContentBlock[] 
   });
 }
 
+/** Only prose fields are editable; identities, links, evidence metadata and assessments stay intact. */
+function applyTextEdits(report: Investigation, nodeId: string | null, edits: unknown): Investigation {
+  if (!Array.isArray(edits) || !edits.length) throw new Error('Provide text changes.');
+  const next = structuredClone(report);
+  const node = nodeId === null ? undefined : next.nodes.find(item => item.id === nodeId);
+  if (nodeId !== null && !node) throw new Error('Select a valid card.');
+  const seen = new Set<string>();
+  for (const edit of edits) {
+    if (!object(edit) || Object.keys(edit).some(key => !['path', 'value'].includes(key)) ||
+        !Array.isArray(edit.path) || (edit.value !== null && typeof edit.value !== 'string')) throw new Error('Invalid text edit.');
+    const path = edit.path;
+    const key = JSON.stringify(path);
+    if (seen.has(key)) throw new Error('Duplicate text edit.');
+    seen.add(key);
+    const [a, b, c] = path;
+    let target: Record<string, unknown> | unknown[] | undefined;
+    let field: string | number | undefined;
+    let optional = false;
+    if (node) {
+      if (path.length === 1 && (a === 'title' || a === 'subheader' ||
+        (node.kind === 'primary' && ['expectedBehavior', 'observedBehavior'].includes(a)) ||
+        (node.kind === 'influencing' && a === 'responsibility'))) {
+        target = node as unknown as Record<string, unknown>; field = a; optional = a !== 'title';
+      } else if (Number.isInteger(b) && b >= 0) {
+        if (path.length === 2 && a === 'executionScenarios' && node.kind === 'influencing' && node.executionScenarios?.[b] !== undefined) {
+          target = node.executionScenarios; field = b;
+        } else if (path.length === 3 && a === 'content' && node.content?.[b] && ['title', 'text'].includes(c)) {
+          target = node.content[b] as unknown as Record<string, unknown>; field = c; optional = c === 'title';
+        } else if (path.length === 3 && a === 'references' && node.kind === 'knowledge' && node.references?.[b] && ['title', 'context'].includes(c)) {
+          target = node.references[b] as unknown as Record<string, unknown>; field = c; optional = c === 'context';
+        } else if (path.length === 3 && a === 'impacts' && node.kind !== 'knowledge' && node.impacts?.[b] &&
+          ['relationship', 'consequence', 'reason', 'evidence', 'verification'].includes(c)) {
+          target = node.impacts[b] as unknown as Record<string, unknown>; field = c; optional = ['evidence', 'verification'].includes(c);
+        }
+      }
+    } else if (path.length === 2 && a === 'investigation' && ['name','summary'].includes(b)) {
+      target = next.investigation; field = b;
+    } else if (Number.isInteger(b) && b >= 0) {
+      if (path.length === 2 && a === 'remainingQuestions' && next.remainingQuestions?.[b] !== undefined) {
+        target = next.remainingQuestions; field = b;
+      } else if (path.length === 3 && a === 'diagnostics' && next.diagnostics?.[b] && ['summary', 'evidence'].includes(c)) {
+        target = next.diagnostics[b]; field = c; optional = c === 'evidence';
+      } else if (path.length === 3 && a === 'relationships' && next.relationships[b] && c === 'description') {
+        target = next.relationships[b]; field = c; optional = true;
+      }
+    }
+    if (!target || field === undefined) throw new Error('This card field cannot be edited.');
+    if (edit.value === null) {
+      if (!optional) throw new Error('This card field is required.');
+      delete (target as Record<string, unknown>)[field];
+    } else {
+      if (!edit.value.trim()) throw new Error('Enter nonblank text.');
+      (target as Record<string, unknown>)[field] = field === 'name' ? edit.value.trim() : edit.value;
+    }
+  }
+  validateInspection(next);
+  return next;
+}
+
 /** Apply permitted statement edits or one action transition, then validate the complete report. */
-export function applyCardChanges(report: Investigation, nodeId: string, changes: unknown): Investigation {
+export function applyCardChanges(report: Investigation, nodeId: string | null, changes: unknown): Investigation {
+  if (object(changes) && Object.keys(changes).length === 1 && 'textEdits' in changes) return applyTextEdits(report, nodeId, changes.textEdits);
   const node = report.nodes.find(item => item.id === nodeId);
   if (!node || !object(changes) || !Object.keys(changes).length) throw new Error('Select a valid card and provide changes.');
 

@@ -493,3 +493,30 @@ textarea { min-height: 88px; resize: vertical; }
 }
 
 @container (max-width: 440px) { .report-title-row { flex-wrap: wrap; } .report-title-row h2 { flex-basis: 100%; } .report-export-button { margin-left: 24px; } .card-header-actions { margin-left: auto; } }
+
+/* Shared in-place editing: preserve the surrounding card and nested information. */
+.inline-card-editor { min-width: 0; width: 100%; font-size: 13px; font-weight: 400; }
+.inline-card-editor fieldset { display: grid; gap: 8px; min-width: 0; border: 0; margin: 0; padding: 0; }
+.inline-field { min-width: 0; display: grid; gap: 4px; }
+.inline-field-label { font-weight: 600; font-size: 12px; color: var(--muted); }
+.inline-title-field { flex: 1; min-width: 0; }
+.inline-title-field input { width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; color: var(--ink); background: var(--input); font-weight: 600; }
+.inline-description { display: grid; gap: 8px; margin-left: 24px; }
+.inline-editor-footer { display: grid; gap: 6px; padding-top: 6px; }
+.inline-editor-footer .editor-save-actions { justify-content: flex-end; }
+.inline-add-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.inline-add-actions .button { font-size: 12px; min-height: 26px; color: var(--muted); }
+.summary-details { padding-top: 0; }
+.overview-summary { margin-top: 8px; }
+.investigation:has(.summary-details) .overview-summary { border-bottom: 0; }
+.warning-dialog { width: min(380px, calc(100% - 24px)); max-height: calc(100dvh - 20px); border: 1px solid var(--border); border-radius: 12px; padding: 18px; color: var(--ink); background: var(--surface); box-shadow: 0 12px 36px var(--shadow); }
+.warning-dialog[open] { display: grid; gap: 12px; }
+.warning-dialog::backdrop { background: #10182766; backdrop-filter: blur(2px); }
+.warning-heading { display:flex; align-items:center; gap: 9px; }
+.warning-heading svg { color: var(--warning-ink); flex: none; }
+.warning-heading h2 { font-size: 16px; }
+.warning-dialog p { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.warning-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.warning-actions .button-danger { background: var(--error-bg); border-color: var(--danger); }
+#root:has(.warning-dialog[open]) .flowlens { min-height: 240px; }
+@container (max-width: 440px) { .inline-description { margin-left: 0; } }

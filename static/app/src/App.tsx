@@ -13,6 +13,7 @@ import { useInspectionActions, type InspectionAction } from './useInspectionActi
 import { useWorkspace } from './useWorkspace';
 import { useTheme } from './useTheme';
 import { Popover } from './Popover';
+import { discardWarning, useConfirmation } from './Confirmation';
 
 const inspectionActions = [
   { action: 'copy', label: 'Copy Investigation Prompt', compact: 'Copy Prompt', busy: 'Copying…', icon: Copy },
@@ -84,8 +85,6 @@ export default function App() {
   const [showLibrary, setShowLibrary] = useState(false);
   const [showBuilder, setShowBuilder] = useState(false);
   const [pendingImport, setPendingImport] = useState<{ fileName: string; report: Investigation; name: string }>();
-  const [confirmRemoval, setConfirmRemoval] = useState<string>();
-  const [removalError, setRemovalError] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showDiagrams, setShowDiagrams] = useState(false);
   const [diagramNavigation, setDiagramNavigation] = useState<DiagramNavigation>();
@@ -143,9 +142,10 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', confirmLeave);
   }, []);
 
-  function confirmDiscard(id?: string) {
+  const ask = useConfirmation();
+  async function confirmDiscard(id?: string) {
     const dirty = id === undefined ? dirtyReports.current.size : dirtyReports.current.has(id);
-    return !dirty || window.confirm('Discard unsaved card changes?');
+    return !dirty || await ask(discardWarning);
   }
 
   function prepare(action: InspectionAction, button: HTMLElement) {
@@ -272,10 +272,9 @@ export default function App() {
           <span>{activeNotice.message}</span>
           {activeNotice.reload && (
             <button className="button button-quiet" type="button" disabled={Boolean(mutation)}
-              onClick={() => {
-                if (!confirmDiscard()) return;
+              onClick={async () => {
+                if (!await confirmDiscard()) return;
                 dirtyReports.current.clear();
-                setConfirmRemoval(undefined);
                 void workspace.reload();
               }}>Reload saved investigations</button>
           )}
@@ -350,34 +349,20 @@ export default function App() {
                   <ul className="flow-list">
                     {flows.map(flow => (
                       <InvestigationRow key={flow.id} flow={flow} strategies={availableStrategies} history={historicalStrategies} checked={selected.includes(flow.id)}
-                        disabled={Boolean(mutation)} onToggle={() => {
-                          if (!selected.includes(flow.id) || confirmDiscard(flow.id)) {
+                        disabled={Boolean(mutation)} onToggle={async () => {
+                          if (!selected.includes(flow.id) || await confirmDiscard(flow.id)) {
                             dirtyReports.current.delete(flow.id);
                             workspace.toggleFlow(flow.id);
                           }
                         }}
                         onExport={() => void workspace.exportReport(flow.id)}
-                        onRemove={() => { setRemovalError(false); setConfirmRemoval(flow.id); }} />
+                        onRemove={async () => {
+                          if (!await ask({ title: 'Remove report?', message: 'Remove “' + flow.name + '” from this issue? Saved report data will be deleted' + (dirtyReports.current.has(flow.id) ? ', including unsaved changes.' : '.'), confirmLabel: 'Remove' })) return;
+                          if (await workspace.removeFlow(flow.id)) dirtyReports.current.delete(flow.id);
+                        }} />
                     ))}
                   </ul>
-                  {confirmRemoval && (
-                    <div className="remove-confirmation">
-                      <p>Remove {flows.find(flow => flow.id === confirmRemoval)?.name} from this issue?</p>
-                      {removalError && <p className="error-text">Reload saved investigations before retrying.</p>}
-                      <div>
-                        <button type="button" className="button" disabled={Boolean(mutation)}
-                          onClick={() => setConfirmRemoval(undefined)}>Cancel</button>
-                        <button type="button" className="button button-danger" disabled={Boolean(mutation) || removalError}
-                          onClick={async () => {
-                            if (!confirmDiscard(confirmRemoval)) return;
-                            if (await workspace.removeFlow(confirmRemoval)) {
-                              dirtyReports.current.delete(confirmRemoval);
-                              setConfirmRemoval(undefined);
-                            } else setRemovalError(true);
-                          }}>{mutation === 'remove' ? 'Removing…' : 'Remove'}</button>
-                      </div>
-                    </div>
-                  )}
+
                 </div>
               </aside>
               <div className="explorer-shell">

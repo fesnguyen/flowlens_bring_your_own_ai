@@ -67,6 +67,7 @@ function previewApi(): WorkspaceApi {
       if (!entry || entry.revision !== revision) return { ok: false, message: 'Reload the saved investigation.', reload: true };
       try {
         const saved = { ...entry, report: applyCardChanges(entry.report, nodeId, changes), revision: String(nextKey++) };
+        if (saved.report.investigation.name !== entry.report.investigation.name) saved.report = { ...saved.report, investigation: { ...saved.report.investigation, name: availableInvestigationName(saved.report.investigation.name, list().filter(flow => flow.id !== id)) } };
         savedReports = savedReports.map(item => item.id === id ? saved : item);
         return ok(saved);
       } catch (error) {
@@ -372,6 +373,7 @@ export function useWorkspace(preview: boolean) {
       const result = await api.saveInvestigationCard(args);
       if (result.ok) {
         requests.current.delete(args.id);
+        setFlows(current => current.map(flow => flow.id === args.id ? summarizeInvestigation(result.value) : flow));
         setDetails(current => ({ ...current, [args.id]: { id: args.id, saved: result.value } }));
       }
       return result;
