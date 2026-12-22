@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ChevronDown, ChevronRight, Download, Network, Target } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, Copy, Network, Target } from 'lucide-react';
 import type { Investigation, InvestigationNode } from '../../../shared/inspection';
 import type { InvestigationSummary, SavedInvestigation } from '../../../shared/workspace';
 import { EditableCard, CardEditSession, useCardSession, type SaveCard } from './EditableCard';
@@ -8,7 +8,7 @@ import { Markdown } from './Markdown';
 import { ProseStatement } from './Statement';
 import { StrategyLabel } from './StrategyControls';
 import type { PromptStrategy } from '../../../shared/strategy';
-import { nodeToMarkdown, reportToMarkdown } from './inspection/report_markdown';
+import { nodeToMarkdown } from './inspection/report_markdown';
 import { explorerSections, impactTargets } from './inspection/flow_collection';
 
 type Group = 'influencing' | 'knowledge';
@@ -41,6 +41,7 @@ function SummaryDetails({ report }: { report: Investigation }) {
   return <div className="investigation-summary summary-details">
     {report.diagnostics?.map((diagnostic, index) => <section className="statement-block" key={index}>
       <EditableCard cardKey={'diagnostic:' + index} nodeId={null} label={'diagnostic ' + (index + 1)}
+        remove={() => ({ removeCard: ['diagnostics', index] })} empty={values => !values[0].trim()}
         copyText={[diagnostic.summary, diagnostic.evidence].filter(Boolean).join('\n\n')}
         fields={[
           { label: 'Diagnostic', value: diagnostic.summary, path: ['diagnostics', index, 'summary'] },
@@ -57,7 +58,7 @@ function SummaryDetails({ report }: { report: Investigation }) {
     {!!report.remainingQuestions?.length && <details className="node-content-block">
       <summary>Remaining questions</summary>
       <ul>{report.remainingQuestions.map((question, index) => <li key={index}>
-        <EditableCard cardKey={'question:' + index} nodeId={null} label={'question ' + (index + 1)} copyText={question}
+        <EditableCard cardKey={'question:' + index} nodeId={null} label={'question ' + (index + 1)} copyText={question} remove={() => ({ removeCard: ['remainingQuestions', index] })}
           fields={[{ label: 'Question', value: question, path: ['remainingQuestions', index] }]}
           read={actions => <div className="statement-line"><Markdown text={question}/>{actions}</div>} />
       </li>)}</ul>
@@ -76,7 +77,7 @@ type ExplorerProps = {
   onNavigationHandled: () => void;
   onDirty: (dirty: boolean) => void;
   onSave: SaveCard;
-  onExport: () => void;
+  onCopyReport: () => void;
   onRefresh: () => Promise<SavedInvestigation | undefined>;
 };
 export function InvestigationExplorer(props: ExplorerProps) {
@@ -84,7 +85,7 @@ export function InvestigationExplorer(props: ExplorerProps) {
     <Explorer {...props}/>
   </CardEditSession>;
 }
-function Explorer({ saved, strategies, history, attribution, disabled, expansion, navigation, onNavigationHandled, onSave, onRefresh, onExport }: ExplorerProps) {
+function Explorer({ saved, strategies, history, attribution, disabled, expansion, navigation, onNavigationHandled, onSave, onRefresh, onCopyReport }: ExplorerProps) {
   const { report } = saved;
   const sections = useMemo(() => explorerSections(report), [report]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -214,7 +215,11 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
   const reportOpen = open('report', true);
   return (
     <section className="investigation" data-report-id={saved.id} tabIndex={-1}>
-      <EditableCard cardKey="overview" nodeId={null} label="report overview" copyText={reportToMarkdown(saved)}
+      <div className="report-copy-actions">
+        <button type="button" className="button button-quiet report-copy-button" disabled={disabled}
+          title="Copy the latest saved report as Markdown" onClick={onCopyReport}><Copy size={16} aria-hidden="true"/> Copy Markdown report</button>
+      </div>
+      <EditableCard cardKey="overview" nodeId={null} label="report overview" copyText={'# ' + report.investigation.name + '\n\n' + report.investigation.summary}
         fields={[
           { label: 'Report title', title: true, value: report.investigation.name, path: ['investigation', 'name'] },
           { label: 'Summary', value: report.investigation.summary, path: ['investigation', 'summary'] },
@@ -225,8 +230,7 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
             <div className="report-title-row">
               <h2><Toggle open={reportOpen} onToggle={() => toggle('report', true)}>{report.investigation.name}</Toggle></h2>
               {actions}
-              <button type="button" className="button button-quiet report-export-button" disabled={disabled}
-                title="Download the latest saved report as Markdown" onClick={onExport}><Download size={16} aria-hidden="true"/> Export report</button>
+
             </div>
             <div className="report-attribution">
               <StrategyLabel id={attribution.strategyId ?? attribution.method ?? saved.report.strategyId} strategies={strategies}

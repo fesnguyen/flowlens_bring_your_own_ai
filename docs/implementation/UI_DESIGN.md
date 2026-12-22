@@ -64,8 +64,10 @@ Ask before discarding dirty drafts through Cancel, another edit in the same repo
 
 ## Saved report export
 
-Offer Export report in each saved report row menu and report header. Retrieve the latest authorized saved revision independently of selection and download a Markdown file. Keep the in-progress edit draft intact; only saved edits are exported. Report Markdown includes each node once, its relationships and developer action progress.
+Offer **Copy Markdown report** at the top left above each report title and in each saved report row menu. Retrieve the latest authorized saved revision independently of selection and copy the Markdown text to the clipboard, with selectable text as a fallback. Keep the in-progress edit draft intact; only saved edits are copied. Report Markdown includes each node once, its relationships and developer action progress.
 
 ## Action notifications
 
 Dismiss transient operation feedback, appearance messages, and statement copied indicators after five seconds. Keep pending-operation status, actionable validation/reload states, and manual clipboard/download recovery controls available until resolved or dismissed; after an export the success message expires but the retry download link remains.
+
+Removable content cards expose Delete beside Edit in read mode. Confirm deletion using the themed warning dialog. Saving an empty removable card invokes the same deletion, including a statement whose content is cleared even if its title remains. Required report and node identities remain nonblank; deleting a relationship description does not delete its link.

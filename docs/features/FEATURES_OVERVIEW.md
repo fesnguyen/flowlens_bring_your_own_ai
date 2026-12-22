@@ -29,7 +29,7 @@ The report also captures relationships, supporting evidence, preliminary diagnos
 
 ### 1.4. Explore and edit
 
-FlowLens validates and saves each import independently with its strategy attribution and import time. Developers select saved reports from a sidebar and read each in a separate Explorer section. Expand primary targets to see related influencing and knowledge groups. Use self-contained cards to read evidence, follow related nodes, and edit Markdown text. A successful save updates the single validated report in Forge. Copy individual statements for further AI discussion; toggle optional reference diagrams and click a node to navigate to its card. Track suggested actions with Pending, Done, and Rejected statuses, reflected across shared node occurrences. Export a saved report as Markdown for human or AI review, including saved edits and action progress.
+FlowLens validates and saves each import independently with its strategy attribution and import time. Developers select saved reports from a sidebar and read each in a separate Explorer section. Expand primary targets to see related influencing and knowledge groups. Use self-contained cards to read evidence, follow related nodes, and edit Markdown text. A successful save updates the single validated report in Forge. Copy individual statements for further AI discussion; toggle optional reference diagrams and click a node to navigate to its card. Track suggested actions with Pending, Done, and Rejected statuses, reflected across shared node occurrences. Copy a saved report as Markdown for human or AI review, including saved edits and action progress.
 
 ## 2. Core Features
 

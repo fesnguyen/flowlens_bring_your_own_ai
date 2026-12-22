@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useState, useEffect, useId, type ReactNode } from 'react';
-import { Bold, Code, Italic, List, Pencil, Save, SquareCode, X } from 'lucide-react';
+import { Bold, Code, Italic, List, Pencil, Save, SquareCode, Trash2, X } from 'lucide-react';
 import type { CardChanges, CardSave, TextEdit } from '../../../shared/card_edit';
 import type { SavedInvestigation } from '../../../shared/workspace';
 import type { WorkspaceResult } from '../../../src/definitions';
@@ -45,6 +45,7 @@ type Props = {
   changes?: (values: string[]) => CardChanges;
   remove?: () => CardChanges;
   newCard?: boolean;
+  empty?: (values: string[]) => boolean;
 };
 
 function EditField({ field, value, onChange, focus }: { field: Field; value: string; onChange: (value: string) => void; focus: boolean }) {
@@ -85,7 +86,9 @@ function Editor(props: Props) {
   const [conflicted, setConflicted] = useState(false);
   const changed = values.some((value, i) => value !== initial[i]);
   const dirty = changed || Boolean(props.newCard && values.some(Boolean));
-  const valid = props.fields.every((field, i) => field.optional || values[i].trim());
+  const empty = props.empty ? props.empty(values) : values.every(value => !value.trim());
+  const deleting = Boolean(props.remove && empty);
+  const valid = deleting || props.fields.every((field, i) => field.optional || values[i].trim());
   useEffect(() => { session.dirty(dirty); }, [dirty]);
   async function commit(changes: CardChanges) {
     setWorking(true);
@@ -113,15 +116,14 @@ function Editor(props: Props) {
   const footer = <div className="inline-editor-footer">
     {failure && <div className="editor-error" role="alert">{failure.message}{failure.reload && <button type="button" className="button" onClick={() => void reload()}>Reload saved report</button>}</div>}
     <div className="editor-save-actions">
-      {props.remove && <button type="button" className="button button-danger" disabled={working || session.disabled || Boolean(failure?.reload) || conflicted}
-        onClick={async () => { if (await ask({ title: 'Remove statement?', message: 'This statement will be removed from the saved report.', confirmLabel: 'Remove' })) await commit(props.remove!()); }}>Remove</button>}
       <button type="button" className="button" onClick={async () => { if (!dirty || await ask(discardWarning)) session.close(); }}><X size={14}/> Discard</button>
       <button type="submit" className="button button-primary" disabled={!dirty || !valid || working || Boolean(failure?.reload) || conflicted}><Save size={14}/> Save</button>
     </div>
   </div>;
-  return <form className="inline-card-editor" aria-label={'Edit ' + props.label} onSubmit={event => {
+  return <form noValidate className="inline-card-editor" aria-label={'Edit ' + props.label} onSubmit={event => {
     event.preventDefault();
     if (!dirty || !valid || working || session.disabled || failure?.reload || conflicted) return;
+    if (deleting) { void (async () => { if (await ask(deleteWarning(props.label))) await commit(props.remove!()); })(); return; }
     const changes = props.changes ? props.changes(values) : { textEdits: props.fields.flatMap((field, i) => valueChanged(i) ? [{ path: field.path!, value: field.optional && !values[i].trim() ? null : values[i] }] : []) };
     void commit(changes);
     function valueChanged(i: number) { return values[i] !== initial[i]; }
@@ -130,9 +132,21 @@ function Editor(props: Props) {
   </form>;
 }
 
+const deleteWarning = (label: string) => ({ title: 'Delete ' + label + '?', message: 'This content will be removed from the saved report.', confirmLabel: 'Delete' });
+
 /** The same card layout owns both modes; content is swapped in place, never duplicated. */
 export function EditableCard(props: Props) {
   const session = useCardSession();
+  const ask = useConfirmation();
+  const [failure, setFailure] = useState<{ message: string; reload?: boolean }>();
+  async function remove() {
+    if (!props.remove || session.disabled || session.active || !await ask(deleteWarning(props.label))) return;
+    setFailure(undefined);
+    try {
+      const result = await session.save({ id: session.saved.id, nodeId: props.nodeId, revision: session.saved.revision, changes: props.remove() });
+      if (!result.ok) setFailure(result);
+    } catch { setFailure({ message: 'Could not confirm deletion. Reload the saved report before retrying.', reload: true }); }
+  }
   if (session.active === props.cardKey) return <Editor key={props.cardKey} {...props} />;
   if (props.newCard) return null;
   return <>{props.read(<div className="card-header-actions">
@@ -141,5 +155,13 @@ export function EditableCard(props: Props) {
       disabled={session.disabled} onClick={async () => { if (await session.start(props.cardKey)) props.onStart?.(); }}>
       <Pencil size={15} aria-hidden="true"/>
     </button>
-  </div>)}</>;
+    {props.remove && <button type="button" className="button button-quiet icon-button delete-card"
+      title={session.active ? 'Finish the active edit first' : 'Delete ' + props.label} aria-label={'Delete ' + props.label}
+      disabled={session.disabled || Boolean(session.active) || Boolean(failure?.reload)} onClick={() => void remove()}>
+      <Trash2 size={15} aria-hidden="true"/>
+    </button>}
+  </div>)}{failure && <div className="editor-error" role="alert">{failure.message}
+    {failure.reload && <button className="button" type="button" disabled={session.disabled || Boolean(session.active)}
+      onClick={async () => { if (await session.refresh()) setFailure(undefined); }}>Reload saved report</button>}</div>}</>;
+
 }

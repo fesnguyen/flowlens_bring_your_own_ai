@@ -12,7 +12,8 @@ import {
 } from '../../../shared/workspace';
 import { nameImportedReport, parseInspection } from '../../../shared/import_inspection';
 import type { Investigation } from '../../../shared/inspection';
-import { reportToMarkdown, reportMarkdownFilename } from './inspection/report_markdown';
+import { reportToMarkdown } from './inspection/report_markdown';
+import { copyPrompt } from './inspection/inspection_actions';
 import { mockInspection, mockWorkspaceInspection } from './mockInspection';
 
 type WorkspaceApi = {
@@ -133,8 +134,9 @@ export function useWorkspace(preview: boolean) {
   const [library, setLibrary] = useState<StrategyLibrary>();
   const [libraryError, setLibraryError] = useState<string>();
   const [libraryLoading, setLibraryLoading] = useState(true);
-  const [mutation, setMutation] = useState<'import' | 'remove' | 'save' | 'export'>();
+  const [mutation, setMutation] = useState<'import' | 'remove' | 'save' | 'copy-report'>();
   const lock = useRef(false);
+  const [reportCopyFallback, setReportCopyFallback] = useState<string>();
   const [notice, setNotice] = useState<Notice>();
   useEffect(() => {
     if (!notice || notice.reload) return;
@@ -311,31 +313,26 @@ export function useWorkspace(preview: boolean) {
     }
   }
 
-  async function exportReport(id: string) {
+  async function copyReport(id: string) {
     if (!api || lock.current) return;
     lock.current = true;
-    setMutation('export');
+    setMutation('copy-report');
     setNotice(undefined);
+    setReportCopyFallback(undefined);
     try {
-      // Read the latest authorized saved revision, including edits made in other sessions.
-      const saved = unwrap(await api.getIssueFlow({ id }));
-      const strategyId = saved.report.strategyId ?? saved.strategyId ?? saved.method;
-      const strategyName = saved.strategyName ?? [...presetStrategies, ...(library?.strategies ?? []), ...(library?.removedStrategies ?? [])]
-        .find(strategy => strategy.id === strategyId)?.name;
-      const key = issueKey ?? saved.report.issue.key;
-      const markdown = reportToMarkdown(saved, key, strategyName);
-      const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = reportMarkdownFilename(key, saved.report.investigation.name);
-      document.body.append(link);
-      try { link.click(); } finally {
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
-      setNotice({ message: 'Report exported as Markdown.' });
+      // Begin the clipboard write within the click, using the latest authorized saved revision.
+      const markdown = api.getIssueFlow({ id }).then(response => {
+        const saved = unwrap(response);
+        const strategyId = saved.report.strategyId ?? saved.strategyId ?? saved.method;
+        const strategyName = saved.strategyName ?? [...presetStrategies, ...(library?.strategies ?? []), ...(library?.removedStrategies ?? [])]
+          .find(strategy => strategy.id === strategyId)?.name;
+        return reportToMarkdown(saved, issueKey ?? saved.report.issue.key, strategyName);
+      });
+      const result = await copyPrompt(markdown, navigator.clipboard);
+      if (result.copied) setNotice({ message: 'Markdown report copied.' });
+      else setReportCopyFallback(result.text);
     } catch (error) {
-      setNotice({ message: errorMessage(error, 'Could not export the report.'), error: true });
+      setNotice({ message: errorMessage(error, 'Could not copy the report.'), error: true });
     } finally {
       lock.current = false;
       setMutation(undefined);
@@ -387,7 +384,8 @@ export function useWorkspace(preview: boolean) {
 
   return {
     issueKey, flows, details, selected, loading, listError, reload, toggleFlow, loadFlow, saveCard, library, libraryError,
-    libraryLoading, addStrategy, removeStrategy, mutation, notice, prepareImport, importReport, exportReport, removeFlow,
+    libraryLoading, addStrategy, removeStrategy, mutation, notice, prepareImport, importReport, copyReport, removeFlow, reportCopyFallback,
+    dismissReportCopyFallback: () => setReportCopyFallback(undefined),
     retryLibrary: async () => {
       if (api) await reloadLibrary();
       else await reload();

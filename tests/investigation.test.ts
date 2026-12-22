@@ -9,7 +9,7 @@ import { explorerSections, impactTargets, referenceDiagramLayout } from '../stat
 import { applyCardChanges } from '../shared/card_edit';
 import { formatMarkdown, renderMarkdown } from '../static/app/src/inspection/markdown';
 import { parseInspection } from '../shared/import_inspection';
-import { nodeToMarkdown, reportToMarkdown, reportMarkdownFilename } from '../static/app/src/inspection/report_markdown';
+import { nodeToMarkdown, reportToMarkdown } from '../static/app/src/inspection/report_markdown';
 import { buildInspectionPackage } from '../static/app/src/inspection/package_builder';
 
 test('accepts shared nodes, multi-source outputs, technical references and optional findings', () => {
@@ -189,7 +189,7 @@ test('action transitions and statement edits preserve evidence and do not mutate
   assert.throws(() => applyCardChanges(report, 'playback', { actionProgress: { index: 0, status: 'done' }, title: 'Change' }), /valid action/);
 });
 
-test('Markdown export retains saved card edits, node references, evidence and developer progress', () => {
+test('Markdown copy retains saved card edits, node references, evidence and developer progress', () => {
   const original = structuredClone(mockInspection);
   original.nodes[0].content = [
     { type: 'action', text: 'Confirm route', actionStatus: 'done', source: { file: 'audio/player.ts', startLine: 4 } },
@@ -208,5 +208,34 @@ test('Markdown export retains saved card edits, node references, evidence and de
   assert.equal(markdown.match(/^### Device selection$/gm)?.length, 1);
   assert.ok(!markdown.includes('private-revision') && !markdown.includes('private-saved-id'));
   assert.match(nodeToMarkdown(report, report.nodes[0]), /Edited \*\*description\*\*/);
-  assert.equal(reportMarkdownFilename('NEW-1', '../My report'), 'flowlens-NEW-1-My-report.md');
+});
+
+test('removing optional cards keeps required report structure and removes the content from Markdown', () => {
+  const original = structuredClone(mockInspection);
+  original.nodes[0].content = [{ type: 'note', title: 'Removed title', text: 'Removed text' },
+    { type: 'action', text: 'Keep action', actionStatus: 'done' }];
+  original.diagnostics = [{ summary: 'Removed diagnostic' }];
+  let result = applyCardChanges(original, 'playback', { removeCard: ['content', 0] });
+  assert.deepEqual(result.nodes[0].content, [original.nodes[0].content[1]]);
+  assert.equal(original.nodes[0].content.length, 2);
+  for (const [nodeId, path] of [
+    [null, ['diagnostics', 0]], [null, ['remainingQuestions', 0]],
+    ['device', ['executionScenarios']], ['device', ['impacts', 0]], ['routing', ['references', 0]],
+  ] as const) {
+    result = applyCardChanges(result, nodeId, { removeCard: path });
+  }
+  result = applyCardChanges(result, 'playback', { textEdits: [{ path: ['expectedBehavior'], value: null }] });
+  result = applyCardChanges(result, null, { textEdits: [{ path: ['relationships', 0, 'description'], value: null }] });
+  assert.equal(result.diagnostics, undefined);
+  assert.equal(result.remainingQuestions, undefined);
+  assert.equal(result.relationships.length, original.relationships.length);
+  assert.equal(result.relationships[0].description, undefined);
+  assert.deepEqual(result.nodes.map(n => n.id), original.nodes.map(n => n.id));
+  const markdown = reportToMarkdown({ id: 'saved', revision: 'r', report: result });
+  assert.match(markdown, /Keep action/);
+  assert.doesNotMatch(markdown, /Removed title|Removed text|Removed diagnostic|Audio uses the selected device/);
+  for (const [nodeId, path] of [[null, ['nodes', 0]], [null, ['relationships', 0]], ['playback', ['title']], ['playback', ['content', 9]]] as const) {
+    assert.throws(() => applyCardChanges(result, nodeId, { removeCard: path }), /removable card/);
+  }
+  assert.throws(() => applyCardChanges(result, null, { textEdits: [{ path: ['investigation', 'summary'], value: null }] }), /required/);
 });

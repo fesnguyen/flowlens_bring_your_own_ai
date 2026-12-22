@@ -35,3 +35,5 @@ Report overviews, node cards and nested information cards share adjacent Copy an
 **Save** validates and persists the updated investigation. Every visible occurrence of a shared node reflects a confirmed save. **Discard** discards the draft. Preserve the draft and explain the failure when a save is rejected.
 
 See [Investigation Schema](INVESTIGATION_SCHEMA.md) for relationship semantics, [Investigation Management](INVESTIGATION_MANAGEMENT.md) for saved reports and edit ownership, and [UI Design](../implementation/UI_DESIGN.md) for layout and interactions.
+
+Removable content cards expose Delete beside Edit in read mode. Confirm deletion using the themed warning dialog. Saving an empty removable card invokes the same deletion, including a statement whose content is cleared even if its title remains. Required report and node identities remain nonblank; deleting a relationship description does not delete its link.

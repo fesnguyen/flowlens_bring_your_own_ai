@@ -46,7 +46,7 @@ function BlockDetails({ block, action, cardKey, nodeId, fields, remove }: {
   }
   const session = useCardSession();
   return <div className={(block.type.toLowerCase() === 'code' ? 'node-content-block' : 'statement-block' + (isAction ? ' action-statement action-' + status : '')) + (session.active === cardKey ? ' card-editing' : '')}>
-    <EditableCard cardKey={cardKey} nodeId={nodeId} label={label ?? 'statement'} fields={fields} copyText={block.text} remove={remove}
+    <EditableCard cardKey={cardKey} nodeId={nodeId} label={label ?? 'statement'} fields={fields} copyText={block.text} remove={remove} empty={values => !values[values.length - 1].trim()}
       read={actions => block.type.toLowerCase() === 'code' ?
     <details>
       <summary><Markdown text={label ?? 'Code'} inline /></summary>
@@ -101,11 +101,12 @@ export function CardContent({ node, report, cardKey, onSelect, actionDisabled, o
   const session = useCardSession();
   const blockChanges = (omit?: number) => (node.content ?? []).flatMap((block, index) => index === omit ? [] : [{ index, title: block.title, text: block.text, type: block.type }]);
   const scalar = (label: string, field: string, text: string) => <BlockDetails block={{ type: label, text }}
-    cardKey={cardKey + ':' + field} nodeId={node.id} fields={[{ label, value: text, path: [field], optional: true }]} />;
+    cardKey={cardKey + ':' + field} nodeId={node.id} fields={[{ label, value: text, path: [field], optional: true }]} remove={() => ({ textEdits: [{ path: [field], value: null }] })} />;
   function relationship(link: Investigation['relationships'][number]) {
     const index = report.relationships.indexOf(link);
     return <EditableCard cardKey={cardKey + ':relation:' + index} nodeId={null} label="relationship description"
       fields={[{ label: 'Relationship description', value: link.description ?? '', path: ['relationships', index, 'description'], optional: true }]}
+      remove={link.description ? () => ({ textEdits: [{ path: ['relationships', index, 'description'], value: null }] }) : undefined}
       copyText={link.description ?? ''} read={actions => <div className="statement-line"><div className="statement-text">
         {link.description && <Markdown text={link.description}/>}</div>{actions}</div>} />;
   }
@@ -126,6 +127,7 @@ export function CardContent({ node, report, cardKey, onSelect, actionDisabled, o
             <summary>Execution scenarios</summary>
             <EditableCard cardKey={cardKey + ':scenarios'} nodeId={node.id} label="execution scenarios"
               fields={[{ label: 'Execution scenarios (one per line)', value: node.executionScenarios?.join('\n') ?? '', optional: true }]}
+              remove={() => ({ removeCard: ['executionScenarios'] })}
               changes={values => ({ executionScenarios: values[0].split('\n').filter(line => line.trim()) })}
               copyText={node.executionScenarios?.join('\n') ?? ''}
               read={actions => <div className="statement-line"><ul>{node.executionScenarios?.map((scenario, index) => <li key={index}><Markdown text={scenario}/></li>)}</ul>{actions}</div>} />
@@ -153,7 +155,7 @@ export function CardContent({ node, report, cardKey, onSelect, actionDisabled, o
         <details className="node-content-block" key={index} open>
           <summary><Markdown text={reference.title} inline /></summary>
           <a href={reference.url} target="_blank" rel="noreferrer">{reference.url}</a>
-          <EditableCard cardKey={cardKey + ':reference:' + index} nodeId={node.id} label="reference"
+          <EditableCard cardKey={cardKey + ':reference:' + index} nodeId={node.id} label="reference" remove={() => ({ removeCard: ['references', index] })}
             fields={[{ label: 'Reference title', title: true, value: reference.title, path: ['references', index, 'title'] },
               { label: 'Context', value: reference.context ?? '', optional: true, path: ['references', index, 'context'] }]}
             copyText={[reference.title, reference.url, reference.context].filter(Boolean).join('\n')}
@@ -169,7 +171,7 @@ export function CardContent({ node, report, cardKey, onSelect, actionDisabled, o
             <details className="node-content-block" key={index} open>
               <summary>{titleFor(impact.nodeId)}</summary>
               <button className="button button-quiet" type="button" onClick={() => onSelect(impact.nodeId)}>Inspect affected node</button>
-              <EditableCard cardKey={cardKey + ':impact:' + index} nodeId={node.id} label="impact"
+              <EditableCard cardKey={cardKey + ':impact:' + index} nodeId={node.id} label="impact" remove={() => ({ removeCard: ['impacts', index] })}
                 fields={([{ label: 'Relationship', key: 'relationship' }, { label: 'Potential consequence', key: 'consequence' },
                   { label: 'Why', key: 'reason' }, { label: 'Evidence', key: 'evidence', optional: true },
                   { label: 'How to verify', key: 'verification', optional: true }] as const).map(field => ({
@@ -192,7 +194,7 @@ export function CardContent({ node, report, cardKey, onSelect, actionDisabled, o
       {node.content?.map((block, index) => <BlockDetails key={index + ':' + block.type} block={block} nodeId={node.id} cardKey={cardKey + ':block:' + index}
         fields={[{ label: 'Title', title: true, value: block.title ?? '', path: ['content', index, 'title'], optional: true },
           { label: 'Content', value: block.text, path: ['content', index, 'text'], literal: block.type.toLowerCase() === 'code' }]}
-        remove={() => ({ blocks: blockChanges(index) })}
+        remove={() => ({ removeCard: ['content', index] })}
         action={block.type === 'action' ? { disabled: actionDisabled, onStatus: status => onActionStatus(index, status), onRefresh } : undefined} />)}
       <div className="inline-add-actions">
         <button className="button button-quiet" type="button" disabled={session.disabled} onClick={() => void session.start(cardKey + ':new:note')}>+ Statement</button>

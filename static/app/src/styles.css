@@ -241,7 +241,9 @@ textarea { min-height: 88px; resize: vertical; }
 .card-header-actions .icon-button { min-height: 28px; width: 28px; height: 28px; color: var(--muted); padding: 0; }
 .report-title-row { display: flex; align-items: flex-start; gap: 8px; }
 .report-title-row h2 { flex: 1; min-width: 0; }
-.report-export-button { flex: none; min-height: 28px; color: var(--muted); }
+.report-copy-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.report-copy-button { min-height: 28px; color: var(--muted); }
+.card-header-actions .delete-card:enabled:hover { color: var(--danger); background: var(--error-bg); }
 .card-editing { border-color: var(--selection-border); box-shadow: 0 0 0 1px var(--selection-border); }
 .editing-header { align-items: center; color: var(--link); padding-bottom: 10px; border-bottom: 1px solid var(--border); }
 .editing-category { margin-left: auto; color: var(--muted); font-size: 11px; text-transform: capitalize; }
@@ -492,7 +494,7 @@ textarea { min-height: 88px; resize: vertical; }
   .compact-report small { display: none; }
 }
 
-@container (max-width: 440px) { .report-title-row { flex-wrap: wrap; } .report-title-row h2 { flex-basis: 100%; } .report-export-button { margin-left: 24px; } .card-header-actions { margin-left: auto; } }
+@container (max-width: 440px) { .report-title-row { flex-wrap: wrap; } .report-title-row h2 { flex-basis: 100%; } .card-header-actions { margin-left: auto; } }
 
 /* Shared in-place editing: preserve the surrounding card and nested information. */
 .inline-card-editor { min-width: 0; width: 100%; font-size: 13px; font-weight: 400; }

@@ -104,8 +104,3 @@ export function reportToMarkdown(saved: SavedInvestigation, issueKey = saved.rep
   if (report.remainingQuestions?.length) lines.push('## Remaining questions', report.remainingQuestions.map(q => '- ' + q.replace(/\n/g, '\n  ')).join('\n'));
   return lines.join('\n\n') + '\n';
 }
-
-export function reportMarkdownFilename(issue: string, name: string): string {
-  const segment = (text: string) => text.normalize('NFKC').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 100);
-  return 'flowlens-' + (segment(issue) || 'issue') + '-' + (segment(name) || 'report') + '.md';
-}

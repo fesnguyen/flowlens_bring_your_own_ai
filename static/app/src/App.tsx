@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, Download, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Network, Paperclip, Settings2, Sun, Trash2, Upload, X,
+  AlertCircle, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Network, Paperclip, Settings2, Sun, Trash2, Upload, X,
 } from 'lucide-react';
 import { defaultResearchMethod } from '../../../shared/research_methods';
 import { activePresetStrategies, presetStrategies, type PromptStrategy } from '../../../shared/strategy';
@@ -20,7 +20,7 @@ const inspectionActions = [
   { action: 'export', label: 'Export prompt with attachments', compact: 'Export prompt with attachments', busy: 'Exporting…', icon: Paperclip },
 ] as const;
 
-function InvestigationRow({ flow, strategies, history, checked, disabled, onToggle, onRemove, onExport }: {
+function InvestigationRow({ flow, strategies, history, checked, disabled, onToggle, onRemove, onCopyReport }: {
   flow: InvestigationSummary;
   strategies: PromptStrategy[];
   history: PromptStrategy[];
@@ -28,7 +28,7 @@ function InvestigationRow({ flow, strategies, history, checked, disabled, onTogg
   disabled: boolean;
   onToggle: () => void;
   onRemove: () => void;
-  onExport: () => void;
+  onCopyReport: () => void;
 }) {
   const date = flow.importedAt && Number.isFinite(Date.parse(flow.importedAt))
     ? importDate.format(new Date(flow.importedAt))
@@ -46,8 +46,8 @@ function InvestigationRow({ flow, strategies, history, checked, disabled, onTogg
       </label>
       <Popover label={'Actions for ' + flow.name} disabled={disabled} className="row-actions" trigger={<MoreHorizontal size={16} aria-hidden="true" />}>
         {close => <>
-          <button className="menu-action" type="button" onClick={() => { close(); onExport(); }}>
-            <Download size={16} aria-hidden="true" /> Export report
+          <button className="menu-action" type="button" onClick={() => { close(); onCopyReport(); }}>
+            <Copy size={16} aria-hidden="true" /> Copy Markdown report
           </button>
           <button className="menu-action menu-danger" type="button" onClick={() => { close(); onRemove(); }}>
             <Trash2 size={16} aria-hidden="true" /> Remove
@@ -294,6 +294,15 @@ export default function App() {
             }}><X size={15} aria-hidden="true" /></button>}
         </div>
       )}
+      {workspace.reportCopyFallback && (
+        <div className="inspection-prompt-fallback">
+          <div className="report-copy-actions">
+            <label htmlFor="markdown-report">Clipboard unavailable — copy the Markdown report manually</label>
+            <button type="button" className="button button-quiet icon-button" aria-label="Close Markdown report" onClick={workspace.dismissReportCopyFallback}><X size={15}/></button>
+          </div>
+          <textarea id="markdown-report" readOnly rows={6} value={workspace.reportCopyFallback} onFocus={event => event.currentTarget.select()}/>
+        </div>
+      )}
       {!showBuilder && feedback?.prompt && (
         <div className="inspection-prompt-fallback">
           <label htmlFor="inspection-prompt">Prompt</label>
@@ -355,7 +364,7 @@ export default function App() {
                             workspace.toggleFlow(flow.id);
                           }
                         }}
-                        onExport={() => void workspace.exportReport(flow.id)}
+                        onCopyReport={() => void workspace.copyReport(flow.id)}
                         onRemove={async () => {
                           if (!await ask({ title: 'Remove report?', message: 'Remove “' + flow.name + '” from this issue? Saved report data will be deleted' + (dirtyReports.current.has(flow.id) ? ', including unsaved changes.' : '.'), confirmLabel: 'Remove' })) return;
                           if (await workspace.removeFlow(flow.id)) dirtyReports.current.delete(flow.id);
@@ -383,7 +392,7 @@ export default function App() {
                     const detail = details[flow.id];
                     if (detail?.saved) return (
                       <InvestigationExplorer key={flow.id} saved={detail.saved} strategies={availableStrategies} history={historicalStrategies} attribution={flow} disabled={Boolean(mutation)} expansion={expansion} navigation={diagramNavigation} onNavigationHandled={() => setDiagramNavigation(undefined)}
-                        onExport={() => void workspace.exportReport(flow.id)}
+                        onCopyReport={() => void workspace.copyReport(flow.id)}
                         onSave={workspace.saveCard} onRefresh={() => workspace.loadFlow(flow.id, true)}
                         onDirty={dirty => {
                           if (dirty) dirtyReports.current.add(flow.id);

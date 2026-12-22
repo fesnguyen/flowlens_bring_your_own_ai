@@ -5,6 +5,7 @@ export type TextEdit = { path: (string | number)[]; value: string | null };
 
 export type CardChanges = {
   textEdits?: TextEdit[];
+  removeCard?: TextEdit['path'];
   title?: string;
   subheader?: string | null;
   expectedBehavior?: string | null;
@@ -107,8 +108,30 @@ function applyTextEdits(report: Investigation, nodeId: string | null, edits: unk
   return next;
 }
 
+/** Remove only optional content records or optional scenario groups, never graph identities. */
+function removeCard(report: Investigation, nodeId: string | null, path: unknown): Investigation {
+  const next = structuredClone(report);
+  const node = nodeId === null ? undefined : next.nodes.find(item => item.id === nodeId);
+  if (!Array.isArray(path) || (nodeId !== null && !node)) throw new Error('Select a removable card.');
+  const [field, index] = path;
+  if (node?.kind === 'influencing' && field === 'executionScenarios' && path.length === 1) {
+    delete node.executionScenarios;
+  } else {
+    const allowed = node ? ['content', ...(node.kind === 'knowledge' ? ['references'] : ['impacts'])] : ['diagnostics', 'remainingQuestions'];
+    const owner = (node ?? next) as unknown as Record<string, unknown>;
+    if (path.length !== 2 || !allowed.includes(field) || !Number.isInteger(index) || index < 0) throw new Error('Select a removable card.');
+    const items = owner[field];
+    if (!Array.isArray(items) || index >= items.length) throw new Error('Select a removable card.');
+    items.splice(index, 1);
+    if (!items.length) delete owner[field];
+  }
+  validateInspection(next);
+  return next;
+}
+
 /** Apply permitted statement edits or one action transition, then validate the complete report. */
 export function applyCardChanges(report: Investigation, nodeId: string | null, changes: unknown): Investigation {
+  if (object(changes) && Object.keys(changes).length === 1 && 'removeCard' in changes) return removeCard(report, nodeId, changes.removeCard);
   if (object(changes) && Object.keys(changes).length === 1 && 'textEdits' in changes) return applyTextEdits(report, nodeId, changes.textEdits);
   const node = report.nodes.find(item => item.id === nodeId);
   if (!node || !object(changes) || !Object.keys(changes).length) throw new Error('Select a valid card and provide changes.');
