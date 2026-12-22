@@ -186,3 +186,10 @@ export function parseInspection(text: string, expectedIssueKey?: string): Invest
   validateInspection(value, expectedIssueKey);
   return value;
 }
+
+/** Name a validated import without changing its strategy, nodes or relationships. */
+export function nameImportedReport(report: Investigation, requestedName: string): Investigation {
+  const name = requestedName.trim();
+  if (!name) throw new Error('Enter a report name.');
+  return { ...report, investigation: { ...report.investigation, name } };
+}

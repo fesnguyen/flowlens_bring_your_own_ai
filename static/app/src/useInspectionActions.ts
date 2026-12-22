@@ -25,7 +25,7 @@ type StrategyBuilderRequest = {
  * - download: ZIP download link and filename for manual downloading.
  */
 type Feedback = {
-  message: string;
+  message?: string;
   error?: boolean;
   prompt?: string;
   download?: { url: string; filename: string };
@@ -53,6 +53,16 @@ export function useInspectionActions() {
   // UI STATE: Tracks the active action and its user-facing feedback.
   const [busy, setBusy] = useState<InspectionAction | 'builder'>();
   const [feedback, setFeedback] = useState<Feedback>();
+  // Progress and recovery controls stay available; transient result messages expire.
+  useEffect(() => {
+    if (busy || !feedback?.message || feedback.prompt) return;
+    const timer = window.setTimeout(() => {
+      setFeedback(current => current === feedback
+        ? (current.download ? { download: current.download } : undefined)
+        : current);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [busy, feedback]);
 
   // Prevent concurrent actions, including rapid clicks before React re-renders.
   const running = useRef(false);

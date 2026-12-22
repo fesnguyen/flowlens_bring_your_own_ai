@@ -4,7 +4,8 @@ import {
 } from 'lucide-react';
 import { defaultResearchMethod } from '../../../shared/research_methods';
 import { activePresetStrategies, presetStrategies, type PromptStrategy } from '../../../shared/strategy';
-import type { InvestigationSummary } from '../../../shared/workspace';
+import { availableInvestigationName, type InvestigationSummary } from '../../../shared/workspace';
+import type { Investigation } from '../../../shared/inspection';
 import { InvestigationExplorer, type DiagramNavigation } from './InvestigationExplorer';
 import { ReferenceDiagramPanel } from './ReferenceDiagram';
 import { importDate, StrategyBuilderPanel, StrategyLabel, StrategyLibraryPanel, StrategyPicker } from './StrategyControls';
@@ -76,7 +77,7 @@ export default function App() {
   const [compactTarget, setCompactTarget] = useState<string>();
   const [showLibrary, setShowLibrary] = useState(false);
   const [showBuilder, setShowBuilder] = useState(false);
-  const [pendingImport, setPendingImport] = useState<File>();
+  const [pendingImport, setPendingImport] = useState<{ fileName: string; report: Investigation; name: string }>();
   const [confirmRemoval, setConfirmRemoval] = useState<string>();
   const [removalError, setRemovalError] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -168,7 +169,7 @@ export default function App() {
           ))}
           </div>
           <button type="button" className="button button-primary import-action" disabled={!canImport} onClick={() => importInput.current?.click()}>
-            <Upload size={16} aria-hidden="true" /> {mutation === 'import' ? 'Saving…' : 'Import JSON'}
+            <Upload size={16} aria-hidden="true" /> {mutation === 'import' ? 'Saving…' : 'Import Report'}
           </button>
           <button type="button" className="button button-quiet secondary-action manage-action" aria-expanded={showLibrary}
             title="Manage Strategies" aria-label="Manage Strategies" onClick={() => setShowLibrary(open => !open)}>
@@ -214,21 +215,36 @@ export default function App() {
           onCopy={(goal, starting, reportId) => void run('builder', { goal, starting, reportId, strategies: historicalStrategies })} />}
 
       <input ref={importInput} type="file" accept=".json,application/json" hidden aria-label="Import FlowLens analysis JSON"
-        onChange={event => {
+        onChange={async event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
-          if (file && canImport) setPendingImport(file);
+          if (!file || !canImport) return;
+          const report = await workspace.prepareImport(file);
+          if (report) setPendingImport({ fileName: file.name, report, name: report.investigation.name });
         }} />
 
       {pendingImport && (
-        <section className="import-confirmation" aria-label="Confirm investigation import">
-          <strong>{pendingImport.name}</strong>
-          <button type="button" className="button" disabled={Boolean(mutation)} onClick={() => setPendingImport(undefined)}>Cancel</button>
-          <button type="button" className="button button-primary" disabled={Boolean(mutation)} onClick={async () => {
-            await workspace.importFile(pendingImport);
-            setPendingImport(undefined);
-          }}>{mutation === 'import' ? 'Saving…' : 'Confirm import'}</button>
-        </section>
+        <form className="import-confirmation" aria-label="Confirm report import" onSubmit={async event => {
+          event.preventDefault();
+          if (mutation || !pendingImport.name.trim()) return;
+          await workspace.importReport(pendingImport.report, pendingImport.name);
+          setPendingImport(undefined);
+        }}>
+          <div className="import-file-name"><strong>Import Report</strong><small>{pendingImport.fileName}</small></div>
+          <label className="import-name-field" htmlFor="import-report-name">Report name
+            <input id="import-report-name" autoFocus required value={pendingImport.name} disabled={Boolean(mutation)}
+              onFocus={event => event.currentTarget.select()}
+              onChange={event => setPendingImport({ ...pendingImport, name: event.currentTarget.value })} />
+            {pendingImport.name.trim() && availableInvestigationName(pendingImport.name.trim(), flows) !== pendingImport.name.trim() &&
+              <small>Will be saved as {availableInvestigationName(pendingImport.name.trim(), flows)}</small>}
+          </label>
+          <div className="import-confirmation-actions">
+            <button type="button" className="button" disabled={Boolean(mutation)} onClick={() => setPendingImport(undefined)}>Cancel</button>
+            <button type="submit" className="button button-primary" disabled={Boolean(mutation) || !pendingImport.name.trim()}>
+              {mutation === 'import' ? 'Saving…' : 'Save report'}
+            </button>
+          </div>
+        </form>
       )}
 
       {appearance.error && <div className="feedback feedback-error" role="alert">
@@ -261,9 +277,9 @@ export default function App() {
         </div>
       )}
       {!showBuilder && (feedback || busy) && (
-        <div className={`feedback ${feedback?.error ? 'feedback-error' : feedback ? 'feedback-success' : ''}`}
+        <div className={`feedback ${feedback?.error ? 'feedback-error' : feedback?.message ? 'feedback-success' : ''}`}
           role={feedback?.error ? 'alert' : 'status'}>
-          <span>{feedback?.message ?? (busy === 'builder' ? 'Preparing strategy builder prompt…' : busy === 'copy' ? 'Preparing investigation prompt…' : 'Preparing package…')}</span>
+          <span>{feedback?.message ?? (busy ? (busy === 'builder' ? 'Preparing strategy builder prompt…' : busy === 'copy' ? 'Preparing investigation prompt…' : 'Preparing package…') : '')}</span>
           {feedback?.download && <a href={feedback.download.url} download={feedback.download.filename}>Download ZIP</a>}
           {feedback && <button type="button" className="button icon-button button-quiet feedback-dismiss"
             aria-label="Dismiss inspection message" onClick={() => {
@@ -311,7 +327,7 @@ export default function App() {
                 <button type="button" className="button" disabled={!canInspect}
                   onClick={event => prepare('copy', event.currentTarget)}><Copy size={15} aria-hidden="true" /> Copy prompt</button>
                 <button type="button" className="button" disabled={!canImport}
-                  onClick={() => importInput.current?.click()}><Upload size={15} aria-hidden="true" /> Import JSON</button>
+                  onClick={() => importInput.current?.click()}><Upload size={15} aria-hidden="true" /> Import Report</button>
               </div>
             </section>
           ) : (

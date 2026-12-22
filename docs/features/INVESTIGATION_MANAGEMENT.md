@@ -21,7 +21,7 @@ The Strategy Builder resolves the recorded ID against all released preset revisi
 
 | Operation | Requirement |
 |---|---|
-| **Import** | Add one independent record per developer-selected JSON report. Keep existing records and issue-local report naming, including the first free suffix starting at `(0)` when names repeat. Assign a saved ID and import time, and index any strategy ID supplied in the report. |
+| **Import** | Use **Import Report** to select a JSON file, validate it, and confirm an editable report name prefilled from the file. Require a nonblank name and save one independent record per confirmed import. Keep existing records and issue-local report naming, including the first free suffix starting at `(0)` when names repeat. Assign a saved ID and import time, and index any strategy ID supplied in the report. |
 | **Validate** | Check the supported version, shape, issue association on import, references, and size limits. Give actionable errors and leave saved data intact on rejection. |
 | **Persist and retrieve** | Store reports in Forge under the stable Jira issue identity. Load the directory on open and fetch selected reports on demand. Check Jira visibility for every operation and preserve site and issue isolation. Existing records remain accessible when new metadata is absent. |
 | **Remove** | Confirm removal of one investigation. Apply the change after storage confirmation. Keep other reports and their selections. |

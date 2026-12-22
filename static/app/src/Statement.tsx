@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { copyPrompt } from './inspection/inspection_actions';
 import { Markdown } from './Markdown';
@@ -6,6 +6,11 @@ import { Markdown } from './Markdown';
 /** Copy the original statement (not rendered HTML), with an explicit manual fallback. */
 export function CopyStatement({ text }: { text: string }) {
   const [result, setResult] = useState<'copied' | 'fallback'>();
+  useEffect(() => {
+    if (result !== 'copied') return;
+    const timer = window.setTimeout(() => setResult(undefined), 5000);
+    return () => window.clearTimeout(timer);
+  }, [result]);
   return <div className="statement-copy">
     <button type="button" className="button button-quiet icon-button" title="Copy statement"
       aria-label="Copy statement" onClick={async () => {

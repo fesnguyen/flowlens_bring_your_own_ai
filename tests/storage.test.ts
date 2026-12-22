@@ -6,6 +6,7 @@ import {
   investigationStorage, type InvestigationStore, type RecordChange, type RecordValue,
 } from '../src/investigation_storage';
 import { workspaceResolver } from '../src/workspace_resolver';
+import { nameImportedReport } from '../shared/import_inspection';
 import { mockInspection } from '../static/app/src/mockInspection';
 
 /** Serialize on every read/write to approximate resolver invocations against persisted records. */
@@ -65,6 +66,21 @@ test('a saved report reloads as a single investigation by stable Jira issue ID',
   assert.deepEqual(await reopened.remove(renamedIssue, saved.id), []);
   assert.deepEqual(await reopened.remove(renamedIssue, saved.id), []);
   await assert.rejects(reopened.get(renamedIssue, saved.id), /no longer available/);
+});
+
+test('a chosen import name is trimmed, allocated uniquely, and saved without altering report attribution or content', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const report = { ...analysis(), strategyId: defaultResearchMethod };
+  const renamed = nameImportedReport(report, '  My report  ');
+  assert.deepEqual(renamed, { ...report, investigation: { ...report.investigation, name: 'My report' } });
+  assert.equal(report.investigation.name, 'Audio');
+  assert.throws(() => nameImportedReport(report, '  '), /Enter a report name/);
+  const first = await service.import(issue, JSON.stringify(renamed));
+  const second = await service.import(issue, JSON.stringify(renamed));
+  assert.deepEqual((await service.list(issue)).map(item => item.name), ['My report', 'My report (0)']);
+  assert.deepEqual((await service.get(issue, first.saved.id)).report, renamed);
+  assert.equal(second.saved.report.strategyId, defaultResearchMethod);
 });
 
 test('incompatible stored records remain intact and cannot be read or removed as investigations', async () => {

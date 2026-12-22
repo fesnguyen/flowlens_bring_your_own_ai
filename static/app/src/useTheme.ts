@@ -16,6 +16,11 @@ function readPreviewTheme(): Theme | null {
 export function useTheme(preview: boolean) {
   const [theme, setTheme] = useState<Theme>(() => preview ? readPreviewTheme() ?? 'light' : 'light');
   const [error, setError] = useState<string>();
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(() => setError(undefined), 5000);
+    return () => window.clearTimeout(timer);
+  }, [error]);
   const [saving, setSaving] = useState(false);
   const explicit = useRef(preview && readPreviewTheme() !== null);
   const pending = useRef(false);

@@ -10,7 +10,8 @@ import {
   availableInvestigationName, jsonBytes, maxImportPayloadBytes, summarizeInvestigation,
   type InvestigationSummary, type SavedInvestigation,
 } from '../../../shared/workspace';
-import { parseInspection } from '../../../shared/import_inspection';
+import { nameImportedReport, parseInspection } from '../../../shared/import_inspection';
+import type { Investigation } from '../../../shared/inspection';
 import { mockInspection, mockWorkspaceInspection } from './mockInspection';
 
 type WorkspaceApi = {
@@ -133,6 +134,11 @@ export function useWorkspace(preview: boolean) {
   const [mutation, setMutation] = useState<'import' | 'remove' | 'save'>();
   const lock = useRef(false);
   const [notice, setNotice] = useState<Notice>();
+  useEffect(() => {
+    if (!notice || notice.reload) return;
+    const timer = window.setTimeout(() => setNotice(undefined), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     let active = true;
@@ -248,7 +254,7 @@ export function useWorkspace(preview: boolean) {
     setLibrary(next);
   }
 
-  async function importFile(file: File) {
+  async function prepareImport(file: File) {
     if (!api || lock.current) return;
     lock.current = true;
     setMutation('import');
@@ -259,6 +265,25 @@ export function useWorkspace(preview: boolean) {
       if (jsonBytes({ text }) > maxImportPayloadBytes) {
         throw new Error('The report exceeds the 450 KB request limit. Reduce the report size.');
       }
+      return parseInspection(text, issueKey);
+    } catch (error) {
+      setNotice({ message: errorMessage(error, 'Could not read this file. Try selecting it again.'), error: true });
+    } finally {
+      lock.current = false;
+      setMutation(undefined);
+    }
+  }
+
+  async function importReport(report: Investigation, name: string) {
+    if (!api || lock.current) return;
+    lock.current = true;
+    setMutation('import');
+    setNotice(undefined);
+    try {
+      const text = JSON.stringify(nameImportedReport(report, name));
+      if (jsonBytes({ text }) > maxImportPayloadBytes) {
+        throw new Error('The report exceeds the 450 KB request limit. Reduce the report size.');
+      }
       let response;
       try {
         response = await api.importIssueAnalysis({ text });
@@ -266,14 +291,18 @@ export function useWorkspace(preview: boolean) {
         setNotice({ message: 'Could not confirm the import. Reload saved investigations before trying again.', error: true, reload: true });
         return;
       }
-      const next = unwrap(response);
+      if (!response.ok) {
+        setNotice({ message: response.message, error: true, reload: response.reload });
+        return;
+      }
+      const next = response.value;
       setFlows(next.flows);
       setSelection([...selectedIds.current, next.saved.id]);
       setDetails(current => ({ ...current, [next.saved.id]: { id: next.saved.id, saved: next.saved } }));
       setNotice({ message: 'Investigation saved to this issue.' });
       return true;
     } catch (error) {
-      setNotice({ message: errorMessage(error, 'Could not read this file. Try selecting it again.'), error: true, reload: true });
+      setNotice({ message: errorMessage(error, 'Could not prepare the report for import.'), error: true });
     } finally {
       lock.current = false;
       setMutation(undefined);
@@ -324,7 +353,7 @@ export function useWorkspace(preview: boolean) {
 
   return {
     issueKey, flows, details, selected, loading, listError, reload, toggleFlow, loadFlow, saveCard, library, libraryError,
-    libraryLoading, addStrategy, removeStrategy, mutation, notice, importFile, removeFlow,
+    libraryLoading, addStrategy, removeStrategy, mutation, notice, prepareImport, importReport, removeFlow,
     retryLibrary: async () => {
       if (api) await reloadLibrary();
       else await reload();

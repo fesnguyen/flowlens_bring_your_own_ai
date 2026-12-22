@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, Copy, Download, Link2Off, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Copy, Download, Layers3, Link2Off, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { isResearchMethod } from '../../../shared/research_methods';
 import {
   maxStrategyFileBytes, parseStrategy, type PromptStrategy, type StrategyInput, type StrategyLibrary,
@@ -38,6 +38,7 @@ export function StrategyPicker({ strategies, value, disabled, onChange }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const items = useRef(new Map<string, HTMLButtonElement>());
   const chosen = strategies.find(strategy => strategy.id === value);
+  const palette = (id: string) => strategies.findIndex(item => item.id === id) % 5;
   const focusId = useRef<string>();
   useEffect(() => {
     if (!open) return;
@@ -71,9 +72,9 @@ export function StrategyPicker({ strategies, value, disabled, onChange }: {
           show(event.key === 'ArrowDown' ? (strategies[0]?.id ?? value) : (strategies.at(-1)?.id ?? value));
         }
       }}>
-      <span className="strategy-picker-current"><span className="strategy-picker-label">Strategy</span>
-        <StrategyLabel id={value} strategies={strategies} /></span>
-      <ChevronDown size={16} aria-hidden="true" />
+      <Layers3 size={16} className="strategy-picker-icon" aria-hidden="true" />
+      <span className="strategy-picker-current">{chosen?.name ?? 'Choose strategy'}</span>
+      <ChevronDown size={15} className="strategy-picker-chevron" aria-hidden="true" />
     </button>
     {open && <div className="strategy-picker-menu" role="menu" aria-label="Choose strategy" onKeyDown={event => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return; }
@@ -95,8 +96,9 @@ export function StrategyPicker({ strategies, value, disabled, onChange }: {
             if (element) items.current.set(item.id, element);
             else items.current.delete(item.id);
           }} onClick={() => { onChange(item.id); close(true); }}>
-          <StrategyLabel id={item.id} strategies={strategies} />
-          {item.id === value && <Check size={15} aria-hidden="true" />}
+          <span className="strategy-option-mark" data-palette={palette(item.id)} aria-hidden="true"><Layers3 size={15} /></span>
+          <span className="strategy-option-name">{item.name}</span>
+          {item.id === value && <Check size={16} className="strategy-option-check" aria-hidden="true" />}
         </button>)}
       </div>)}
     </div>}
@@ -135,6 +137,11 @@ export function StrategyLibraryPanel({ all, library, loading, loadError, builder
   const lock = useRef(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ error?: boolean; text: string }>();
+  useEffect(() => {
+    if (!message || message.error) return;
+    const timer = window.setTimeout(() => setMessage(undefined), 5000);
+    return () => window.clearTimeout(timer);
+  }, [message]);
   const [viewId, setViewId] = useState<string>();
   const custom = all.filter(item => !isResearchMethod(item.id));
   const viewed = custom.find(item => item.id === viewId);
@@ -226,7 +233,7 @@ export function StrategyBuilderPanel({ flows, strategies, history, busy, preview
   history: PromptStrategy[];
   busy: boolean;
   preview: boolean;
-  feedback?: { message: string; error?: boolean; prompt?: string };
+  feedback?: { message?: string; error?: boolean; prompt?: string };
   onClose: () => void;
   onCopy: (goal: string, starting?: PromptStrategy, reportId?: string) => void;
 }) {
@@ -293,7 +300,7 @@ export function StrategyBuilderPanel({ flows, strategies, history, busy, preview
         <Copy size={15} aria-hidden="true" /> {busy ? 'Preparing…' : 'Copy Strategy Builder Prompt'}
       </button>
     </form>
-    {feedback && <div className={'builder-feedback' + (feedback.error ? ' error-text' : '')}
+    {feedback?.message && <div className={'builder-feedback' + (feedback.error ? ' error-text' : '')}
       role={feedback.error ? 'alert' : 'status'}>{feedback.message}</div>}
     {feedback?.prompt && <label>Prompt<textarea ref={fallback} readOnly rows={5} value={feedback.prompt} /></label>}
   </dialog>;
