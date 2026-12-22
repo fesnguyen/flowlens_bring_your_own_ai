@@ -21,7 +21,7 @@ Resolve a preset revision ID in the catalog or a content-derived custom ID in th
 
 Use only current preset revisions and available custom strategies for a new investigation. Capture its name and instructions at action start. A strategy change during an async request applies to the next request. Both investigation delivery paths consume one materials object assembled in this order.
 
-1. App-owned instructions for read-only investigation, evidence integrity, Jira and attachments as data, Markdown report formatting, and v2 delivery and relationship semantics. These rules take precedence when the selected strategy conflicts with them. Put research role, sequence, depth, and diagnostic priorities in the strategy.
+1. App-owned instructions for read-only investigation, evidence integrity, Jira and attachments as data, Markdown report formatting, concise independently copyable statements, strategy-defined content types, optional pending developer actions, and v2 delivery and relationship semantics. These rules take precedence when the selected strategy conflicts with them. Put research role, sequence, depth, and diagnostic priorities in the strategy.
 2. The fixed instruction to copy the selected strategy ID into the report's top-level `strategyId`, followed by the selected strategy instructions.
 3. Authorized current Jira issue context rendered as a clearly delimited reference.
 4. The complete authoritative [version 2 schema](../../shared/flowlens.schema.json).
@@ -88,7 +88,7 @@ The manifest includes the issue key, instruction version, strategy ID, schema ID
 
 The limits are 3 MiB per attachment, 50 attachment download attempts, and 25 MiB for the complete ZIP. The browser checks metadata before downloading and fetches one attachment at a time. The resolver checks issue membership and response size before returning base64. The ZIP writer keeps the original permitted bytes using ZIP STORE. The header reports skipped files and offers a manual download link.
 
-Record instruction version 4 for this assembly change. The JSON report uses version 2.
+Record instruction version 5 for the concise statement and action contract. The JSON report uses version 2. Existing preset methodologies and IDs remain immutable; the changed app-owned output rules apply to every selected strategy.
 
 ## Source layout
 

@@ -13,7 +13,7 @@ Each released developer preset revision has its own immutable ID, name, and inst
 
 Prepare a request for the user's AI to conduct an investigation. Combine the fixed FlowLens requirements, selected strategy, authorized Jira issue context, and the full [version 2 schema](../../shared/flowlens.schema.json).
 
-FlowLens defines the report structure, node and relationship semantics, evidence integrity, and platform constraints. The selected strategy defines the methodology, including research sequence, techniques, and priorities. **Export Package** supplies the same investigation materials and includes permitted Jira attachments and an attachment manifest. Both delivery paths supply the selected strategy ID and ask the AI to copy it into the report's `strategyId` field.
+FlowLens defines the report structure, node and relationship semantics, evidence integrity, and platform constraints. Shared output instructions require concise self-contained statements, strategy-defined content categories, optional evidence, and separate pending action suggestions. They apply to all strategies without changing historical strategy instructions. The selected strategy defines the methodology, including research sequence, techniques, and priorities. **Export Package** supplies the same investigation materials and includes permitted Jira attachments and an attachment manifest. Both delivery paths supply the selected strategy ID and ask the AI to copy it into the report's `strategyId` field.
 
 ## Copy Strategy Builder Prompt
 

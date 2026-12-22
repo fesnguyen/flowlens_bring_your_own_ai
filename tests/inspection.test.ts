@@ -365,3 +365,14 @@ test('Clipboard rejection returns selectable prompt text and issue failures stil
   assert.deepEqual(written, [prompt]);
   await assert.rejects(copyPrompt(Promise.reject(new Error('Jira unavailable')), clipboard), /Jira unavailable/);
 });
+
+test('shared report instructions prescribe concise flexible statements and developer-owned action progress', async () => {
+  const strategy = presetStrategies[0];
+  const materials = buildInspectionMaterials(issue, await schema, undefined, undefined, strategy);
+  assert.match(materials.instruction, /Research thoroughly; report concisely/);
+  assert.match(materials.instruction, /type "action"/);
+  assert.match(materials.instruction, /only the developer decides whether an action is done or rejected/);
+  assert.match(buildStrategyBuilderContext(await schema, ''), /Research thoroughly; report concisely/);
+  const manifest = JSON.parse(decoder.decode((await extract(buildInspectionPackage(materials).archive))['manifest.json']));
+  assert.equal(manifest.instructionVersion, 5);
+});

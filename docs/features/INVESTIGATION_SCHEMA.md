@@ -19,7 +19,26 @@ The version 2 [JSON Schema](../../shared/flowlens.schema.json) is the authoritat
 
 ## Node fields
 
-Every category can include a `subheader` and ordered `content` blocks. A block requires `type` and `text` and may provide `title`, `status`, and `source`. Use blocks for exact excerpts, warnings, findings, evidence, uncertainties, or scenario-specific traces. Label omissions and distinguish excerpts from summaries.
+Every category can include a `subheader` and ordered `content` blocks. The required report and node identity, node kinds, references and relationship semantics form the strict foundation. The strategy chooses the content categories and ordering rather than a fixed template of specialized sections. A block requires a free-form `type` string and `text`, with optional `title`, AI-assessment `status`, and `source`. Use one concise, independently useful statement per block; retain exact code excerpts and evidence when necessary. Unknown statement categories render as readable prose, not arbitrary JSON fields.
+
+Reserved types:
+
+| Type | Meaning |
+|---|---|
+| `action` | A concrete suggested developer action. Nonblank text is required. Optional `actionStatus` is `pending`, `done`, or `rejected`; omitted means pending. Newly generated suggestions must be pending. Developer progress is separate from the AI-assessment `status` field. |
+| `code` | A verbatim excerpt, displayed literally rather than rendered as Markdown prose. |
+| Any other type | A strategy-defined information statement (e.g. finding, warning, verification question). Cannot contain `actionStatus`. |
+
+Example:
+
+```json
+[
+  {"type":"finding","text":"Both request modes use the same validation service."},
+  {"type":"action","text":"Verify both modes reject empty input.","actionStatus":"pending"}
+]
+```
+
+Category-specific text fields below remain optional and valid for existing reports. Prefer flexible blocks for new report prose and avoid duplicating text between fields and blocks.
 
 | `kind` | Responsibility | Additional optional fields |
 |---|---|---|

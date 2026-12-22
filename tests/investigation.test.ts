@@ -80,7 +80,7 @@ test('a saved custom instruction extends the foundation identically for Copy and
   assert.match(clipboard, /Produce a downloadable flowlens-investigation\.json with version 2/);
   assert.equal(decoder.decode(packageFiles['instruction.md']), materials.instruction);
   assert.deepEqual(JSON.parse(decoder.decode(packageFiles['flowlens.schema.json'])), schema);
-  assert.equal(JSON.parse(decoder.decode(packageFiles['manifest.json'])).instructionVersion, 3);
+  assert.equal(JSON.parse(decoder.decode(packageFiles['manifest.json'])).instructionVersion, 5);
 });
 
 test('the Explorer groups shared nodes by reference under each target', () => {
@@ -143,4 +143,47 @@ test('reference diagram layout handles isolated targets and many relatives witho
     assert.ok(ys.every(y => y >= 28 && y <= height - 28));
     assert.ok(ys.slice(1).every((y, i) => y - ys[i] >= 64));
   }
+});
+
+test('flexible statements and reserved action blocks validate without changing older report shapes', () => {
+  const report = structuredClone(mockInspection);
+  report.nodes[0].content = [
+    { type: 'risk-to-release', title: 'Release risk', text: 'Verify fallback routing.' },
+    { type: 'action', text: 'Test unplugging the selected device.' },
+    { type: 'action', text: 'Confirm the selected device.', actionStatus: 'done' },
+  ];
+  assert.deepEqual(parseInspection(JSON.stringify(report)), report);
+  const invalid = (block: unknown) => {
+    const next = structuredClone(report);
+    next.nodes[0].content = [block as NonNullable<Investigation['nodes'][number]['content']>[number]];
+    return () => parseInspection(JSON.stringify(next));
+  };
+  assert.throws(invalid({ type: 'finding', text: 'A fact.', actionStatus: 'done' }), /type must equal action/);
+  assert.throws(invalid({ type: 'action', text: '   ' }), /text has an invalid format/);
+  assert.throws(invalid({ type: 'action', text: 'Do the work.', actionStatus: 'unknown' }), /unsupported value/);
+  assert.deepEqual(parseInspection(JSON.stringify(mockInspection)), mockInspection);
+});
+
+test('action transitions and statement edits preserve evidence and do not mutate the source report', () => {
+  const report = structuredClone(mockInspection);
+  report.nodes[0].content = [
+    { type: 'action', text: 'Verify the output.', source: { file: 'audio.ts' }, status: 'hypothesis' },
+    { type: 'finding', text: 'The device is selected.' },
+  ];
+  const done = applyCardChanges(report, 'playback', { actionProgress: { index: 0, status: 'done' } });
+  assert.equal(report.nodes[0].content[0].actionStatus, undefined);
+  assert.equal(done.nodes[0].content?.[0].actionStatus, 'done');
+  assert.equal(done.nodes[0].content?.[0].status, 'hypothesis');
+  const edited = applyCardChanges(done, 'playback', { blocks: [
+    { index: 0, text: 'Verify the output device.' }, { type: 'action', text: 'Test fallback.' },
+  ] });
+  assert.equal(edited.nodes[0].content?.[0].actionStatus, 'done');
+  assert.deepEqual(edited.nodes[0].content?.[0].source, { file: 'audio.ts' });
+  assert.equal(edited.nodes[0].content?.[1].type, 'action');
+  const rejected = applyCardChanges(edited, 'playback', { actionProgress: { index: 0, status: 'rejected' } });
+  assert.equal(rejected.nodes[0].content?.[0].actionStatus, 'rejected');
+  assert.equal(applyCardChanges(rejected, 'playback', { actionProgress: { index: 0, status: 'pending' } }).nodes[0].content?.[0].actionStatus, 'pending');
+  assert.throws(() => applyCardChanges(report, 'playback', { actionProgress: { index: 1, status: 'done' } }), /valid action/);
+  assert.throws(() => applyCardChanges(report, 'playback', { actionProgress: { index: 0, status: 'bogus' } }), /valid action/);
+  assert.throws(() => applyCardChanges(report, 'playback', { actionProgress: { index: 0, status: 'done' }, title: 'Change' }), /valid action/);
 });

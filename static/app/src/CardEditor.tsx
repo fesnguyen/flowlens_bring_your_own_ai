@@ -37,10 +37,10 @@ function MarkdownField({ label, value, onChange }: {
   );
 }
 
-type EditorBlock = { key: number; index?: number; title: string; text: string };
+type EditorBlock = { key: number; index?: number; title: string; text: string; type: string };
 
 function initialBlocks(node: InvestigationNode): EditorBlock[] {
-  return (node.content ?? []).map(({ title, text }, index) => ({ key: index, index, title: title ?? '', text }));
+  return (node.content ?? []).map(({ title, text, type }, index) => ({ key: index, index, title: title ?? '', text, type }));
 }
 
 export function CardEditor({ saved, node, disabled, onDirty, onClose, onSave, onRefresh }: {
@@ -96,7 +96,7 @@ export function CardEditor({ saved, node, disabled, onDirty, onClose, onSave, on
     if (disabled || refreshing || !dirty || failure?.reload || conflicted) return;
     const changes = { ...fields };
     if (JSON.stringify(blocks) !== JSON.stringify(initialBlocks(base))) {
-      changes.blocks = blocks.map(({ index, title, text }) => ({ index, title, text }));
+      changes.blocks = blocks.map(({ index, title, text, type }) => ({ index, title, text, type }));
     }
     const result = await onSave({ id: saved.id, nodeId: node.id, revision, changes });
     if (result.ok) onClose();
@@ -134,9 +134,12 @@ export function CardEditor({ saved, node, disabled, onDirty, onClose, onSave, on
           const update = (changes: Partial<EditorBlock>) =>
             setBlocks(blocks.map(item => item.key === block.key ? { ...item, ...changes } : item));
           const label = 'Block ' + (position + 1);
-          const literal = block.index !== undefined && base.content?.[block.index].type.toLowerCase() === 'code';
+          const literal = block.type.toLowerCase() === 'code';
           return (
             <div key={block.key} className="editor-block">
+              {block.index === undefined
+                ? <label>Statement type<input required value={block.type} onChange={event => update({ type: event.currentTarget.value })} /></label>
+                : <p className="statement-label">{block.type}</p>}
               <label>{label} title<input value={block.title} onChange={event => update({ title: event.currentTarget.value })} /></label>
               {literal
                 ? <label>{label} code<textarea className="literal-editor" rows={4} value={block.text}
@@ -149,7 +152,8 @@ export function CardEditor({ saved, node, disabled, onDirty, onClose, onSave, on
           );
         })}
         <div className="editor-actions">
-          <button type="button" className="button" onClick={() => setBlocks([...blocks, { key: nextKey.current++, title: '', text: '' }])}>Add text block</button>
+          <button type="button" className="button" onClick={() => setBlocks([...blocks, { key: nextKey.current++, title: '', text: '', type: 'note' }])}>Add statement</button>
+          <button type="button" className="button" onClick={() => setBlocks([...blocks, { key: nextKey.current++, title: '', text: '', type: 'action' }])}>Add action</button>
           <button type="button" className="button" onClick={cancel}>Cancel</button>
           <button type="submit" className="button button-primary" disabled={!dirty || Boolean(failure?.reload) || conflicted}>
             {disabled ? 'Saving…' : 'Save'}

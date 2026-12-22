@@ -19,7 +19,7 @@ FlowLens is a Jira Cloud application built on Atlassian Forge.
 | Investigation Context Builder | Assemble investigation materials from a selected strategy and prepare strategy-authoring requests. |
 | Schema and Validation | Define and validate structured investigation data. |
 | Investigation Import Pipeline | Validate report imports, associate their application metadata, and persist them independently. |
-| Investigation UI | Manage prompting strategies, prepare prompt actions, and show expandable, editable reports. |
+| Investigation UI | Manage prompting strategies, prepare prompt actions, and show expandable, editable reports, copyable statements, reference diagrams and action checklists. |
 | Forge Resolver | Handle communication between the frontend and Forge services. |
 | Forge Storage | Persist one validated report per investigation, its app metadata, and reusable custom strategies. |
 
@@ -47,11 +47,11 @@ Invalid imports leave saved investigations intact.
 
 ### 3.4. Investigation Explorer
 
-The frontend fetches selected reports and renders each as its own section. It groups influencing and knowledge nodes under primary targets using existing relationships. Shared nodes resolve to one content record within the report. The Explorer uses that record for each rendered occurrence.
+The frontend fetches selected reports and renders each as its own section. It groups influencing and knowledge nodes under primary targets using existing relationships. Shared nodes resolve to one content record within the report. The Explorer uses that record for each rendered occurrence. Render strategy-defined statement types using a common prose component, with dedicated literal-code and action renderers.
 
 ### 3.5. Edit and retrieve
 
-The resolver authorizes and validates card edits before persisting changes to the same saved report. Revision checks protect changes across tabs and users. Forge persists investigations under the stable Jira issue ID and stores reusable custom strategies separately from shared issue reports.
+The resolver authorizes and validates card edits and action progress changes before persisting them to the same saved report. Revision checks protect changes across tabs and users. Forge persists investigations under the stable Jira issue ID and stores reusable custom strategies separately from shared issue reports.
 
 ## 4. Strategy decisions
 

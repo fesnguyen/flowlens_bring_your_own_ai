@@ -5,6 +5,7 @@ import type { InvestigationSummary, SavedInvestigation } from '../../../shared/w
 import { CardEditor, type SaveCard } from './CardEditor';
 import { CardContent } from './CardContent';
 import { Markdown } from './Markdown';
+import { ProseStatement } from './Statement';
 import { ReferenceDiagram } from './ReferenceDiagram';
 import { StrategyLabel } from './StrategyControls';
 import type { PromptStrategy } from '../../../shared/strategy';
@@ -38,21 +39,22 @@ function Summary({ report }: { report: Investigation }) {
   const { summary, repository, revision } = report.investigation;
   return (
     <div className="investigation-summary">
-      <Markdown text={summary} />
+      <ProseStatement text={summary} />
       {(repository || revision) && <p className="report-origin">
         {repository && <code>{repository}</code>}{repository && revision && ' / '}{revision && <code>{revision}</code>}
       </p>}
       {report.diagnostics?.map((diagnostic, index) => (
-        <details className="node-content-block" key={index}>
-          <summary><Markdown text={diagnostic.summary} inline /></summary>
+        <section className="statement-block" key={index}>
+          <p className="statement-label">Diagnostic</p>
           {diagnostic.status && <p>AI assessment: {diagnostic.status}</p>}
-          {diagnostic.evidence && <Markdown text={diagnostic.evidence} />}
+          <ProseStatement text={diagnostic.summary} />
+          {diagnostic.evidence && <ProseStatement text={diagnostic.evidence} />}
           {diagnostic.nodeIds?.map(id => <p key={id}>{report.nodes.find(node => node.id === id)?.title}</p>)}
-        </details>
+        </section>
       ))}
       {!!report.remainingQuestions?.length && <details className="node-content-block">
         <summary>Remaining questions</summary>
-        <ul>{report.remainingQuestions.map((question, index) => <li key={index}><Markdown text={question} inline /></li>)}</ul>
+        <ul>{report.remainingQuestions.map((question, index) => <li key={index}><ProseStatement text={question} /></li>)}</ul>
       </details>}
     </div>
   );
@@ -126,6 +128,8 @@ export function InvestigationExplorer({ saved, strategies, history, attribution,
     const bodyKey = key + ':body';
     const bodyOpen = open(bodyKey);
     const editingThis = editing === key;
+    const actions = node.content?.filter(block => block.type === 'action') ?? [];
+    const resolved = actions.filter(block => block.actionStatus === 'done' || block.actionStatus === 'rejected').length;
 
     return (
       <article key={node.id} className={'node-card card-' + node.kind} tabIndex={-1}
@@ -140,6 +144,7 @@ export function InvestigationExplorer({ saved, strategies, history, attribution,
           }}>
             <strong><Markdown text={node.title} inline /></strong>
           </Toggle>
+          {!!actions.length && <span className="action-count" title="Done or rejected actions">{resolved}/{actions.length} resolved</span>}
           {impacted.has(node.id) && <span className="impact-label">Potential impact</span>}
           <button className="button button-quiet edit-card" type="button" disabled={disabled || editingThis}
             aria-label={'Edit ' + node.title} onClick={() => {
@@ -152,7 +157,9 @@ export function InvestigationExplorer({ saved, strategies, history, attribution,
         </div>
         {node.subheader && <p className="card-description"><Markdown text={node.subheader} inline /></p>}
         <div hidden={!bodyOpen} className="node-card-body">
-          {(bodyOpen || editingThis) && <CardContent node={node} report={report} onSelect={id => {
+          {(bodyOpen || editingThis) && <CardContent node={node} report={report} actionDisabled={disabled || Boolean(editing)}
+            onActionStatus={(index, status) => onSave({ id: saved.id, nodeId: node.id, revision: saved.revision,
+              changes: { actionProgress: { index, status } } })} onRefresh={onRefresh} onSelect={id => {
             setActiveImpact(node.id);
             navigate(id, primary);
           }} />}

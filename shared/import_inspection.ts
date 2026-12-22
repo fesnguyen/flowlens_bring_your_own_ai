@@ -4,6 +4,9 @@ import type { Investigation, InvestigationNode, SourceReference } from './inspec
 type Schema = {
   $ref?: string;
   oneOf?: Schema[];
+  allOf?: Schema[];
+  if?: Schema;
+  then?: Schema;
   type?: string;
   const?: unknown;
   enum?: unknown[];
@@ -31,6 +34,14 @@ function validate(value: unknown, rule: Schema, path: string, schema: AnalysisSc
     const name = rule.$ref.replace('#/$defs/', '');
     const target = schema.$defs[name];
     return target ? validate(value, target, path, schema) : `Unknown schema reference at ${path}`;
+  }
+  for (const part of rule.allOf ?? []) {
+    const error = validate(value, part, path, schema);
+    if (error) return error;
+  }
+  if (rule.if && rule.then && !validate(value, rule.if, path, schema)) {
+    const error = validate(value, rule.then, path, schema);
+    if (error) return error;
   }
   if (rule.oneOf) {
     const kind = (value as { kind?: unknown } | null | undefined)?.kind;

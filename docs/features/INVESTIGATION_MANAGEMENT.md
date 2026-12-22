@@ -7,15 +7,15 @@ Each imported JSON report becomes an independent saved investigation associated 
 
 ## Saved investigation sidebar
 
-List investigations by saved ID. Show each report name, strategy label, import time, selection checkbox, and applicable management actions. A strategy and its attributed reports use the same color.
+List investigations by saved ID. Show each report name, strategy label, import time, selection checkbox, and applicable management actions. An available strategy and its attributed reports use the same color in the current workspace; unavailable strategies use a neutral label.
 
 Multiple rows can be selected or deselected independently. The center shows the selected reports as separate [Investigation Explorer](INVESTIGATION_VISUALIZATION.md) sections. A newly confirmed import opens for reading while other selected investigations stay available.
 
 ## Strategy attribution
 
-Read the optional `strategyId` from the version 2 report on import. Import proceeds without an attribution choice. Reports with a private strategy ID show its name when the viewer has a matching strategy in their own library, including a removed one. Other viewers see **Custom strategy**. Earlier reports can show the saved preset label or **Unknown strategy**.
+Read the optional `strategyId` from the version 2 report on import. Import proceeds without an attribution choice. Reports display the available strategy name, saved attribution name, or a matching historical strategy name when available. If none is available, show **Unknown strategy**. Missing strategies use an unavailable indicator. Earlier reports can show the saved preset label or **Unknown strategy**.
 
-The Strategy Builder resolves the recorded ID against all released preset revisions and the requesting user's private library, including removed strategies. The resolved name and ID-based color stay consistent. The selected report and current authorized Jira context are available when the strategy is missing. Strategy removal leaves the saved report and its ID intact, and the report remains editable. See [Data Storage](../implementation/DATA_STORAGE.md).
+The Strategy Builder resolves the recorded ID against all released preset revisions and the requesting user's private library, including removed strategies. The original strategy ID and name stay consistent; a missing strategy has a neutral label. The selected report and current authorized Jira context are available when the strategy is missing. Strategy removal leaves the saved report and its ID intact, and the report remains editable. See [Data Storage](../implementation/DATA_STORAGE.md).
 
 ## Report lifecycle
 
@@ -25,9 +25,9 @@ The Strategy Builder resolves the recorded ID against all released preset revisi
 | **Validate** | Check the supported version, shape, issue association on import, references, and size limits. Give actionable errors and leave saved data intact on rejection. |
 | **Persist and retrieve** | Store reports in Forge under the stable Jira issue identity. Load the directory on open and fetch selected reports on demand. Check Jira visibility for every operation and preserve site and issue isolation. Existing records remain accessible when new metadata is absent. |
 | **Remove** | Confirm removal of one investigation. Apply the change after storage confirmation. Keep other reports and their selections. |
-| **Edit** | Apply validated card text changes to the one authoritative saved report. Preserve the saved ID, node IDs, node categories, and relationship integrity. A canceled edit discards its draft. A stale or failed save leaves the saved report available and preserves the draft for recovery. |
+| **Edit** | Apply validated card text changes or a single action progress update to the one authoritative saved report. Preserve the saved ID, node IDs, node categories, and relationship integrity. A canceled edit discards its draft. A stale or failed save leaves the saved report available and preserves the draft for recovery. |
 | **Export** | Planned. Download an authorized saved report as importable JSON with issue context, provenance, evidence, uncertainty, relationships, and report-local IDs. |
 
-Card drafts are transient. The persistence model holds one report per saved investigation, plus application metadata and an internal concurrency token. Manual Markdown emphasis is part of ordinary report text.
+Card drafts are transient. The persistence model holds one report per saved investigation, plus application metadata and an internal concurrency token. Manual Markdown emphasis is part of ordinary report text. Action progress is part of the saved report, not a private preference or a separate record. The same authorized save and conflict rules apply.
 
 See the [report contract](../../shared/flowlens.schema.json), [Import Pipeline](../implementation/IMPORT_PIPELINE.md), [Data Storage](../implementation/DATA_STORAGE.md), and [Forge API Contracts](../implementation/FORGE_API_CONTRACTS.md).

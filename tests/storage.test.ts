@@ -375,3 +375,17 @@ test('report strategy name is captured on import and survives removal without mo
   assert.deepEqual(saved.report, input);
   assert.equal(saved.revision, imported.saved.revision);
 });
+
+test('developer action progress persists in the shared report and rejects stale or invalid updates', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const report = analysis();
+  const device = report.nodes.find(node => node.id === 'device')!;
+  device.content = [{ type: 'action', text: 'Verify fallback output.' }, { type: 'finding', text: 'Output is selected.' }];
+  const { saved } = await service.import(issue, JSON.stringify(report));
+  const done = await service.save(issue, saved.id, 'device', saved.revision, { actionProgress: { index: 0, status: 'done' } });
+  assert.equal(done.report.nodes.find(node => node.id === 'device')?.content?.[0].actionStatus, 'done');
+  await assert.rejects(service.save(issue, saved.id, 'device', saved.revision, { actionProgress: { index: 0, status: 'rejected' } }), /changed in another tab/);
+  await assert.rejects(service.save(issue, saved.id, 'device', done.revision, { actionProgress: { index: 1, status: 'done' } }), /valid action/);
+  assert.deepEqual(await investigationStorage(store).get(issue, saved.id), done);
+});

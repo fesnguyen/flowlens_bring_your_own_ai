@@ -51,7 +51,12 @@ export const mockWorkspaceInspection: Investigation = {
   nodes: [
     { id: 'endpoint', kind: 'primary', title: 'Butler interaction endpoint', subheader: 'Request processing and response delivery',
       expectedBehavior: 'Route both Talk and Text through the same request processing flow.' },
-    { id: 'request', kind: 'influencing', title: 'Request service', responsibility: 'Validate and coordinate incoming requests.' },
+    { id: 'request', kind: 'influencing', title: 'Request service', responsibility: 'Validate and coordinate incoming requests.',
+      content: [
+        { type: 'finding', text: 'Talk and Text converge on the same request service.' },
+        { type: 'action', text: 'Verify that both request modes use the same validation path.' },
+        { type: 'action', text: 'Confirm the common response contract.', actionStatus: 'done' },
+      ] },
     { id: 'context', kind: 'influencing', title: 'Conversation context', responsibility: 'Prepare context for each interaction.' },
     { id: 'provider', kind: 'influencing', title: 'Response provider', responsibility: 'Generate response text and audio when requested.' },
     { id: 'delivery', kind: 'influencing', title: 'Response delivery', responsibility: 'Return the completed result to the client.' },

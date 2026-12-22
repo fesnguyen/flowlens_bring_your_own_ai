@@ -348,3 +348,23 @@ textarea { min-height: 88px; resize: vertical; }
   .expansion-actions { flex: 1 1 auto; }
   .strategy-library { max-height: min(70vh, 540px); }
 }
+
+/* Concise, copyable statements and confirmed developer action progress. */
+.statement-block { display: grid; gap: 5px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; min-width: 0; }
+.statement-line { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.statement-line > :first-child:not(.action-checkbox), .statement-text { flex: 1; min-width: 0; }
+.statement-line > pre { max-width: 100%; }
+.statement-label { font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 3px; }
+.statement-copy { flex: none; position: relative; }
+.statement-copy .icon-button { min-height: 26px; width: 26px; height: 26px; color: var(--muted); }
+.statement-copy-fallback { position: absolute; z-index: 3; right: 0; width: min(260px, 72cqw); padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 4px 12px var(--shadow); }
+.statement-copy-fallback textarea { font-size: 12px; }
+.action-statement { border-left: 3px solid var(--selection-border); background: var(--surface-subtle); }
+.action-checkbox { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--blue); cursor: pointer; }
+.action-done { border-left-color: var(--success); }
+.action-rejected { border-left-color: var(--muted); }
+.action-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: 24px; font-size: 12px; color: var(--muted); }
+.action-controls label { display: flex; gap: 6px; align-items: center; }
+.action-controls select { font: inherit; padding: 3px 6px; color: var(--ink); background: var(--input); border: 1px solid var(--border); border-radius: 4px; }
+.action-statement .finding-status, .statement-block .finding-status { justify-self: start; }
+.action-count { flex: none; color: var(--muted); font-size: 11px; padding: 2px 5px; border-radius: 4px; background: var(--surface-subtle); }
