@@ -1,9 +1,11 @@
 import type { ResearchMethodId } from './research_methods';
 import type { Investigation } from './inspection';
+import type { Assessment } from './review';
 
 type ImportMetadata = { strategyId?: string; strategyName?: string; method?: ResearchMethodId; importedAt?: string };
 export type InvestigationSummary = { id: string; name: string } & ImportMetadata;
-export type StoredInvestigation = { id: string; report: Investigation } & ImportMetadata;
+export type RevisionEntry = { id: string; archivedAt: string };
+export type StoredInvestigation = { id: string; report: Investigation; assessments?: Assessment[]; history?: RevisionEntry[] } & ImportMetadata;
 export type SavedInvestigation = StoredInvestigation & { revision: string };
 
 export type Theme = 'light' | 'dark';

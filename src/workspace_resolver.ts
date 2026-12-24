@@ -94,6 +94,13 @@ export function workspaceResolver(store: InvestigationStore, jira: Pick<JiraInsp
       return storage.save(await issueScope(context), savedId(id), nodeId, revision, changes);
     }, 'Could not confirm the save. Reload the investigation before retrying.', true),
 
+    refine: (context: ForgeContext, id: unknown, revision: unknown, text: unknown) => result(async () => {
+      if (typeof revision !== 'string' || !uuid.test(revision)) throw new WorkspaceError('Reload the report before refining.', true);
+      return storage.refine(await issueScope(context), savedId(id), revision, text);
+    }, 'Could not confirm the refinement. Reload before retrying.', true),
+    history: (context: ForgeContext, id: unknown, revision: unknown) => result(async () =>
+      storage.getHistory(await issueScope(context), savedId(id), savedId(revision)), 'Could not load the archived revision.'),
+
     remove: (context: ForgeContext, id: unknown) => result(async () =>
       storage.remove(await issueScope(context), savedId(id)), 'Could not confirm removal. Reload saved investigations and try again.'),
 

@@ -1,4 +1,5 @@
 import currentSchema from './flowlens.schema.json';
+import legacySchema from './legacy-v2.schema.json';
 import type { Investigation, InvestigationNode, SourceReference } from './inspection';
 
 type Schema = {
@@ -115,7 +116,7 @@ export function validateInspection(value: unknown, expectedIssueKey?: string): a
     throw new Error('Invalid FlowLens investigation: $ must be an object.');
   }
   if ((value as { version?: unknown }).version !== currentSchema.properties.version.const) {
-    throw new Error('Unsupported FlowLens investigation version. Use version 2.');
+    throw new Error('Unsupported FlowLens investigation version. Use version 3.');
   }
 
   const error = validate(value, currentSchema, '$', currentSchema);
@@ -126,6 +127,7 @@ export function validateInspection(value: unknown, expectedIssueKey?: string): a
     throw new Error('This investigation belongs to ' + report.issue.key + ', not ' + expectedIssueKey + '.');
   }
 
+  const blockIds = new Set<string>();
   const ids = new Map<string, InvestigationNode['kind']>();
   for (const [index, node] of report.nodes.entries()) {
     const path = '$.nodes[' + index + ']';
@@ -134,7 +136,11 @@ export function validateInspection(value: unknown, expectedIssueKey?: string): a
     if (node.kind !== 'knowledge') {
       node.sources?.forEach((source, i) => checkSource(source, path + '.sources[' + i + ']'));
     }
-    node.content?.forEach((block, i) => checkSource(block.source, path + '.content[' + i + '].source'));
+    node.content?.forEach((block, i) => {
+      if (blockIds.has(block.id)) throw new Error(path + '.content[' + i + '].id duplicates finding ID.');
+      blockIds.add(block.id);
+      checkSource(block.source, path + '.content[' + i + '].source');
+    });
   }
   if (![...ids.values()].includes('primary')) throw new Error('$.nodes needs at least one primary node.');
 
@@ -183,8 +189,7 @@ export function parseInspection(text: string, expectedIssueKey?: string): Invest
   } catch {
     throw new Error('The selected file is not valid JSON.');
   }
-  validateInspection(value, expectedIssueKey);
-  return value;
+  return normalizeInspection(value, expectedIssueKey);
 }
 
 /** Name a validated import without changing its strategy, nodes or relationships. */
@@ -192,4 +197,25 @@ export function nameImportedReport(report: Investigation, requestedName: string)
   const name = requestedName.trim();
   if (!name) throw new Error('Enter a report name.');
   return { ...report, investigation: { ...report.investigation, name } };
+}
+
+/** Convert valid legacy reports deterministically. Old task completion is not human approval. */
+export function normalizeInspection(value: unknown, expectedIssueKey?: string): Investigation {
+  if (value && typeof value === 'object' && (value as { version?: unknown }).version === 2) {
+    const error = validate(value, legacySchema, '$', legacySchema);
+    if (error) throw new Error('Invalid legacy FlowLens investigation: ' + error);
+    const legacy = structuredClone(value) as Investigation & { version: number };
+    const migrated = { ...legacy, version: 3 as const, nodes: legacy.nodes.map((node, n) => ({
+      ...node, ...(node.content && { content: node.content.map((item, i) => {
+        const { actionStatus, ...block } = item as typeof item & { actionStatus?: string };
+        return { ...block, id: 'legacy-' + n + '-' + i,
+          ...(block.type === 'action' && { type: 'recommendation',
+            text: block.text + (actionStatus && actionStatus !== 'pending' ? '\n\nLegacy task status: ' + actionStatus + '.' : '') }) };
+      }) }),
+    })) };
+    validateInspection(migrated, expectedIssueKey);
+    return migrated;
+  }
+  validateInspection(value, expectedIssueKey);
+  return value;
 }

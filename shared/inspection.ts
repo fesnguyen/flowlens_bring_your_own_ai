@@ -1,14 +1,12 @@
 export type SourceReference = { file: string; symbol?: string; startLine?: number; endLine?: number };
 export type TechnicalReference = { title: string; url: string; context?: string };
 
-export type ActionStatus = 'pending' | 'done' | 'rejected';
-
 export type ContentBlock = {
+  id: string;
   type: string;
   text: string;
   title?: string;
   status?: string;
-  actionStatus?: ActionStatus;
   source?: SourceReference;
 };
 
@@ -47,7 +45,7 @@ export type InvestigationRelationship = {
 };
 
 export type Investigation = {
-  version: 2;
+  version: 3;
   strategyId?: string;
   issue: { key: string };
   investigation: { name: string; summary: string; repository?: string; revision?: string };

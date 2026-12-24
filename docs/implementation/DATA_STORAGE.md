@@ -13,7 +13,7 @@
 | Record | Contents |
 |---|---|
 | Issue directory | Ordered saved IDs, report names, strategy attribution, and import timestamps. |
-| Saved investigation | Stable UUID, one validated version 2 report, and its strategy attribution and import timestamp. The resolver exposes the enclosing record revision as an opaque save token. |
+| Saved investigation | Stable UUID, one validated version 3 report, and its strategy attribution and import timestamp. The resolver exposes the enclosing record revision as an opaque save token. |
 | Strategy library | Private record containing separate lists of available and removed custom strategies and the library revision. Each strategy contains a stable ID, name, and instructions. |
 
 The existing `revision` and `data` fields hold the record envelope. Import assigns the ISO timestamp on the server and stores matching summary and detail metadata. The UI formats the date in the browser's locale and time zone. Older valid records remain readable and editable without backfill. The sidebar shows unknown attribution or import date where applicable.
@@ -32,7 +32,7 @@ Index the report's optional `strategyId` on the directory entry and report envel
 
 ## Report edits and concurrency
 
-On save, check authorized issue scope and the expected report revision, apply the permitted card text changes or one action progress patch, and validate the resulting full report before committing. Preserve metadata and report/node identity. Store the new report and revision atomically. The revision is a concurrency token for the current snapshot. Action progress is stored inside the target node content block; omission means pending. A status update uses the same transaction and revision guard as a card edit. Every occurrence of a shared node receives the confirmed state; stale updates are not retried blindly.
+On save, check authorized issue scope and the expected report revision, apply the permitted card text changes or one review decisions patch, and validate the resulting full report before committing. Preserve metadata and report/node identity. Store the new report and revision atomically. The revision is a concurrency token for the current snapshot. Developer assessments are stored separately from report JSON on the saved investigation envelope. An absent assessment means unreviewed. An assessment update uses the same transaction and revision guard as a card edit. Every occurrence of a shared node receives the confirmed state; stale updates are not retried blindly.
 
 Import, save, and removal compare the directory revision with a conditional `transact.set` and update the affected record in the same transaction. Forge commits all operations only when the conditions pass. Save reads the directory first, checks the supplied report revision, and writes a new directory revision even when the summaries are identical. This makes a competing removal or edit invalidate an in-flight save guard. Removal records the report revision it first observed and rejects a retry if an edit has since changed it.
 
@@ -55,3 +55,9 @@ A known directory conflict can retry up to four total attempts. Save rechecks th
 - A colleague with Jira issue access can read the report and import the same strategy JSON to resolve its ID in their own library.
 
 See [Import Pipeline](IMPORT_PIPELINE.md), [Forge API Contracts](FORGE_API_CONTRACTS.md), and [Schema and Validation](JSON_SCHEMA_VALIDATION.md).
+
+## Refinement and review state
+
+Review targets are derived from the report, counted once per unique ID, and assessments live on the saved envelope rather than in the AI report. `shared/review.ts` owns target identity, validation and canonical comparison. Card edits and AI refinements preserve only decisions whose target content/evidence remains identical. A change in repository or source revision invalidates all decisions.
+
+A refinement verifies the base revision, original issue and strategy ID. It atomically writes the current report and an archive of the previous report with its assessments. The investigation's ID, saved name and attribution remain stable. Keep up to 20 prior refinement snapshots (no automatic deletion); beyond that limit instruct the developer to start another investigation. Report removal also removes its archives in one guarded transaction. History is accessible through Markdown copy. All operations use existing Jira issue visibility authorization and directory transaction guards. Existing v2 reports are validated against a migration-only schema, mapped to v3 with deterministic finding IDs and legacy task statuses rendered as historical text, never as review decisions. Migration is materialized on the next successful write.

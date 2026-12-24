@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReviewControls, ReviewProgress } from './Review';
+import { overviewTargetId, nodeTargetId, blockTargetId, reviewTargets, type ReviewTarget } from '../../../shared/review';
 import { BookOpen, ChevronDown, ChevronRight, Copy, Network, Target } from 'lucide-react';
 import type { Investigation, InvestigationNode } from '../../../shared/inspection';
 import type { InvestigationSummary, SavedInvestigation } from '../../../shared/workspace';
@@ -78,6 +80,10 @@ type ExplorerProps = {
   onDirty: (dirty: boolean) => void;
   onSave: SaveCard;
   onCopyReport: () => void;
+  onRefinePrompt: () => void;
+  onRefineImport: (file: File) => void;
+  onCopyHistory: (revision: string) => void;
+  refinementDisabled: boolean;
   onRefresh: () => Promise<SavedInvestigation | undefined>;
 };
 export function InvestigationExplorer(props: ExplorerProps) {
@@ -85,8 +91,13 @@ export function InvestigationExplorer(props: ExplorerProps) {
     <Explorer {...props}/>
   </CardEditSession>;
 }
-function Explorer({ saved, strategies, history, attribution, disabled, expansion, navigation, onNavigationHandled, onSave, onRefresh, onCopyReport }: ExplorerProps) {
+function Explorer({ saved, strategies, history, attribution, disabled, expansion, navigation, onNavigationHandled, onSave, onRefresh, onCopyReport, onRefinePrompt, onRefineImport, onCopyHistory, refinementDisabled }: ExplorerProps) {
   const { report } = saved;
+  const targets = useMemo(() => reviewTargets(report), [report]);
+  const assessments = saved.assessments ?? [];
+  const revisionInput = useRef<HTMLInputElement>(null);
+  const [reviewFocus, setReviewFocus] = useState<string>();
+  const reportRoot = useRef<HTMLElement>(null);
   const sections = useMemo(() => explorerSections(report), [report]);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [expandDefault, setExpandDefault] = useState<boolean>();
@@ -144,13 +155,31 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
     anchor?.scrollIntoView({ block: 'nearest' });
   }, [focus]);
 
+  function navigateReview(target: ReviewTarget) {
+    if (target.nodeId) {
+      const section = sections.find(s => s.primary.id === target.nodeId || s.influencing.some(n => n.id === target.nodeId) || s.knowledge.some(n => n.id === target.nodeId));
+      if (section) navigate(target.nodeId, section.primary.id);
+    } else setExpanded(current => ({ ...current, report: true }));
+    setReviewFocus(target.id);
+  }
+  useEffect(() => {
+    if (!reviewFocus) return;
+    const target = [...(reportRoot.current?.querySelectorAll<HTMLElement>('[data-review-target]') ?? [])].find(e => e.dataset.reviewTarget === reviewFocus && e.getClientRects().length);
+    if (target) { target.focus({ preventScroll: true }); target.scrollIntoView({ block: 'nearest' }); }
+    setReviewFocus(undefined);
+  }, [reviewFocus, expanded]);
+
+  const renderReview = (targetId: string) => <ReviewControls key={targetId + JSON.stringify(targets.find(t => t.id === targetId)?.value)} targetId={targetId} assessment={assessments.find(a => a.targetId === targetId)}
+    disabled={disabled || Boolean(session.active)} onRefresh={onRefresh}
+    onSave={review => onSave({ id: saved.id, nodeId: null, revision: saved.revision, changes: { review } })}/>;
+
   function card(node: InvestigationNode, primary: string, isPrimary = false) {
     const key = occurrence(primary, node.id);
     const bodyKey = key + ':body';
     const bodyOpen = open(bodyKey);
     const editingThis = session.active === key;
-    const checklist = node.content?.filter(block => block.type === 'action') ?? [];
-    const resolved = checklist.filter(block => block.actionStatus === 'done' || block.actionStatus === 'rejected').length;
+    const nodeTargets = targets.filter(t => t.nodeId === node.id);
+    const reviewed = nodeTargets.filter(t => assessments.some(a => a.targetId === t.id)).length;
 
     return (
       <article key={node.id} className={'node-card card-' + node.kind + (editingThis ? ' card-editing' : '')} tabIndex={-1}
@@ -175,7 +204,7 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
                 if (!bodyOpen) setActiveImpact(node.id);
                 toggle(bodyKey);
               }}><strong><Markdown text={node.title} inline /></strong></Toggle>
-              {!!checklist.length && <span className="action-count" title="Done or rejected actions">{resolved}/{checklist.length} resolved</span>}
+              <span className="review-node-count" title="Reviewed sections">{reviewed}/{nodeTargets.length} reviewed</span>
               {impacted.has(node.id) && <span className="impact-label">Potential impact</span>}
               {actions}
             </div>
@@ -184,12 +213,11 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
           edit={(fields, footer) => <><div className="node-card-header">{fields[0]}</div>
             <div className="inline-description">{fields.slice(1)}</div>{footer}</>} />
         <div hidden={!bodyOpen} className="node-card-body">
-          {(bodyOpen || session.active?.startsWith(key + ':')) && <CardContent node={node} report={report} cardKey={key} actionDisabled={disabled || Boolean(session.active)}
-            onActionStatus={(index, status) => onSave({ id: saved.id, nodeId: node.id, revision: saved.revision,
-              changes: { actionProgress: { index, status } } })} onRefresh={onRefresh} onSelect={id => {
+          {(bodyOpen || session.active?.startsWith(key + ':')) && <CardContent node={node} report={report} cardKey={key} renderReview={id => renderReview(blockTargetId(id))} onSelect={id => {
               setActiveImpact(node.id);
               navigate(id, primary);
             }} />}
+          {bodyOpen && renderReview(nodeTargetId(node.id))}
         </div>
         {isPrimary && <span className="sr-only">Investigation target</span>}
       </article>
@@ -214,11 +242,18 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
 
   const reportOpen = open('report', true);
   return (
-    <section className="investigation" data-report-id={saved.id} tabIndex={-1}>
+    <section className="investigation" ref={reportRoot} data-report-id={saved.id} tabIndex={-1}>
       <div className="report-copy-actions">
         <button type="button" className="button button-quiet report-copy-button" disabled={disabled}
           title="Copy the latest saved report as Markdown" onClick={onCopyReport}><Copy size={16} aria-hidden="true"/> Copy Markdown report</button>
+        <button type="button" className="button button-quiet" disabled={disabled || refinementDisabled || Boolean(session.active)} onClick={onRefinePrompt}>Copy Refinement Prompt</button>
+        <button type="button" className="button button-quiet" disabled={disabled || Boolean(session.active)} onClick={() => revisionInput.current?.click()}>Import Revision</button>
+        <input ref={revisionInput} type="file" accept=".json,application/json" hidden onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) onRefineImport(file); }}/>
+        {!!saved.history?.length && <details><summary>History ({saved.history.length})</summary>
+          {saved.history.map((entry, index) => <button key={entry.id} className="button button-quiet" disabled={disabled} onClick={() => onCopyHistory(entry.id)}>Copy revision {index + 1} · {new Date(entry.archivedAt).toLocaleString()}</button>)}
+        </details>}
       </div>
+      <ReviewProgress targets={targets} assessments={assessments} onNavigate={navigateReview}/>
       <EditableCard cardKey="overview" nodeId={null} label="report overview" copyText={'# ' + report.investigation.name + '\n\n' + report.investigation.summary}
         fields={[
           { label: 'Report title', title: true, value: report.investigation.name, path: ['investigation', 'name'] },
@@ -250,6 +285,7 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
           <div className="investigation-summary overview-summary">{fields[1]}{footer}</div></>} />
       <div className="investigation-body" hidden={!reportOpen}>
         <SummaryDetails report={report}/>
+        {renderReview(overviewTargetId)}
         {sections.map(({ primary, influencing, knowledge }) => {
           const key = occurrence(primary.id, primary.id);
           const sectionOpen = open(key, true);

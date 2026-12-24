@@ -1,11 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { applyReview, carryAssessments, parseRefinement } from '../shared/review';
 import { applyCardChanges } from '../shared/card_edit';
 import { initialQuickUnderstandingMethod, isResearchMethod, researchMethods } from '../shared/research_methods';
 import {
   emptyStrategyLibrary, importStrategy, removeStrategy, strategyIdentity, validateStrategy, presetStrategies,
   type StrategyCollection, type StrategyLibrary,
 } from '../shared/strategy';
-import { parseInspection, validateInspection } from '../shared/import_inspection';
+import { parseInspection, validateInspection, normalizeInspection } from '../shared/import_inspection';
 import {
   availableInvestigationName, defaultPreference, jsonBytes, maxCardSavePayloadBytes, maxImportPayloadBytes, maxRecordBytes,
   summarizeInvestigation, validateInstruction, type InvestigationSummary, type InstructionPreference, type SavedInvestigation, type StoredInvestigation, type Theme,
@@ -55,10 +56,11 @@ async function readInvestigation(store: InvestigationStore, prefix: string, id: 
   if (!saved) throw new WorkspaceError('This investigation is no longer available. Reload the saved investigations.', true);
   try {
     if (saved.data?.id !== id) throw new Error('Stored ID mismatch');
-    validateInspection(saved.data.report);
-    const { report, strategyId = report.strategyId, strategyName, method, importedAt } = saved.data;
+    const report = normalizeInspection(saved.data.report);
+    const { strategyId = report.strategyId, strategyName, method, importedAt, assessments, history } = saved.data;
     return {
       id, report, revision: saved.revision,
+      ...(assessments && { assessments }), ...(history && { history }),
       ...(strategyId && { strategyId }),
       ...(strategyName && { strategyName }),
       ...(method !== undefined && { method }),
@@ -221,7 +223,14 @@ export function investigationStorage(store: InvestigationStore) {
         }
         try {
           const previousName = saved.report.investigation.name;
-          saved.report = applyCardChanges(saved.report, nodeId, changes);
+          if (changes && typeof changes === 'object' && 'review' in changes) {
+            if (Object.keys(changes).length !== 1) throw new Error('Submit review decisions separately from card edits.');
+            saved.assessments = applyReview(saved.report, saved.assessments ?? [], changes.review);
+          } else {
+            const previous = saved.report;
+            saved.report = applyCardChanges(previous, nodeId, changes);
+            if (saved.assessments) saved.assessments = carryAssessments(previous, saved.report, saved.assessments);
+          }
           if (saved.report.investigation.name !== previousName) {
             saved.report.investigation.name = availableInvestigationName(saved.report.investigation.name, directory.data.flows.filter(flow => flow.id !== id));
           }
@@ -239,9 +248,55 @@ export function investigationStorage(store: InvestigationStore) {
       throw new WorkspaceError('Saved investigations changed while saving. Reload this investigation.', true);
     },
 
+    async refine(scope: IssueScope, id: string, revision: string, text: unknown): Promise<SavedInvestigation> {
+      if (typeof text !== 'string' || jsonBytes({ id, revision, text }) > maxImportPayloadBytes) {
+        throw new WorkspaceError('The refinement exceeds the 450 KB request limit.');
+      }
+      const prefix = issuePrefix(scope);
+      const key = prefix + ':' + id;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        const directory = await store.get<Directory>(prefix);
+        if (!directory?.data.flows.some(flow => flow.id === id)) throw new WorkspaceError('Report no longer available.', true);
+        const { revision: current, ...saved } = await readInvestigation(store, prefix, id);
+        if (current !== revision) throw new WorkspaceError('Report changed. Copy a fresh refinement prompt.', true);
+        if ((saved.history?.length ?? 0) >= 20) throw new WorkspaceError('This investigation already has 20 archived revisions. Start a new investigation to continue.');
+        let report;
+        try {
+          report = parseRefinement(JSON.parse(text), saved.report, current);
+          validateInspection(report);
+        } catch (error) {
+          throw new WorkspaceError(error instanceof Error ? error.message : 'Invalid refinement JSON.');
+        }
+        // The user's saved name and original strategy attribution survive a refinement.
+        report = { ...report, investigation: { ...report.investigation, name: saved.report.investigation.name } };
+        const archivedAt = new Date().toISOString();
+        const next: StoredInvestigation = { ...saved, report,
+          assessments: carryAssessments(saved.report, report, saved.assessments ?? []),
+          history: [...(saved.history ?? []), { id: current, archivedAt }] };
+        const value = record(next);
+        // Archive the reviewed snapshot atomically; never overwrite it.
+        if (await store.commit(prefix, directory.revision, [
+          { key: prefix, value: record({ flows: directory.data.flows }) },
+          { key, value },
+          { key: key + ':history:' + current, value: record(saved) },
+        ])) return { ...next, revision: value.revision };
+      }
+      throw new WorkspaceError('Report changed while refining. Reload before retrying.', true);
+    },
+
+    async getHistory(scope: IssueScope, id: string, revision: string): Promise<SavedInvestigation> {
+      const prefix = issuePrefix(scope);
+      const current = await readInvestigation(store, prefix, id);
+      if (!current.history?.some(entry => entry.id === revision)) throw new WorkspaceError('Archived revision not found.');
+      const archive = await store.get<StoredInvestigation>(prefix + ':' + id + ':history:' + revision);
+      if (!archive || archive.data.id !== id) throw new WorkspaceError('Archived revision not found.');
+      return { ...archive.data, report: normalizeInspection(archive.data.report), revision };
+    },
+
     async remove(scope: IssueScope, id: string): Promise<InvestigationSummary[]> {
       const prefix = issuePrefix(scope);
       let reportRevision: string | undefined;
+      let history: string[] = [];
       for (let attempt = 0; attempt < attempts; attempt++) {
         const current = await store.get<Directory>(prefix);
         const existing = current?.data.flows ?? [];
@@ -252,6 +307,7 @@ export function investigationStorage(store: InvestigationStore) {
             throw new WorkspaceError('This investigation changed while removing it. Reload and confirm removal again.', true);
           }
           reportRevision = report.revision;
+          history = (report.history ?? []).map(entry => entry.id);
         } catch (error) {
           const latest = await store.get<Directory>(prefix);
           if (latest?.revision !== current.revision) continue;
@@ -260,6 +316,7 @@ export function investigationStorage(store: InvestigationStore) {
         const flows = existing.filter(item => item.id !== id);
         if (await store.commit(prefix, current.revision, [
           { key: prefix, value: record({ flows }) }, { key: prefix + ':' + id, delete: true },
+          ...history.map(revision => ({ key: prefix + ':' + id + ':history:' + revision, delete: true as const })),
         ])) return flows;
       }
       throw new WorkspaceError('Saved investigations changed while removing this investigation. Reload the list and try again.');

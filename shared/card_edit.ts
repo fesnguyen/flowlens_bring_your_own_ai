@@ -1,5 +1,5 @@
 import { validateInspection } from './import_inspection';
-import type { ActionStatus, ContentBlock, Investigation, InvestigationNode } from './inspection';
+import type { ContentBlock, Investigation, InvestigationNode } from './inspection';
 
 export type TextEdit = { path: (string | number)[]; value: string | null };
 
@@ -13,7 +13,7 @@ export type CardChanges = {
   responsibility?: string | null;
   executionScenarios?: string[];
   blocks?: { index?: number; title?: string; text: string; type?: string }[];
-  actionProgress?: { index: number; status: ActionStatus };
+  review?: import('./review').ReviewUpdate;
 };
 
 export type CardSave = { id: string; nodeId: string | null; revision: string; changes: CardChanges };
@@ -22,7 +22,7 @@ function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function editBlocks(previous: ContentBlock[], changes: unknown): ContentBlock[] {
+function editBlocks(previous: ContentBlock[], changes: unknown, reserved: Set<string>): ContentBlock[] {
   if (!Array.isArray(changes)) throw new Error('Invalid card content blocks.');
   const used = new Set<number>();
   return changes.map(block => {
@@ -33,7 +33,10 @@ function editBlocks(previous: ContentBlock[], changes: unknown): ContentBlock[] 
     if (typeof text !== 'string' || (title !== undefined && typeof title !== 'string') || (type !== undefined && (typeof type !== 'string' || !type.trim()))) {
       throw new Error('Card block title and content must be text.');
     }
-    let original: ContentBlock = { type: typeof type === 'string' ? type : 'note', text: '' };
+    let id = 'developer-' + globalThis.crypto.randomUUID();
+    while (reserved.has(id)) id = 'developer-' + globalThis.crypto.randomUUID();
+    reserved.add(id);
+    let original: ContentBlock = { id, type: typeof type === 'string' ? type : 'note', text: '' };
     if (index !== undefined) {
       if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || !previous[index] || used.has(index)) {
         throw new Error('Invalid card block reference.');
@@ -129,7 +132,7 @@ function removeCard(report: Investigation, nodeId: string | null, path: unknown)
   return next;
 }
 
-/** Apply permitted statement edits or one action transition, then validate the complete report. */
+/** Apply permitted statement edits, then validate the complete report. */
 export function applyCardChanges(report: Investigation, nodeId: string | null, changes: unknown): Investigation {
   if (object(changes) && Object.keys(changes).length === 1 && 'removeCard' in changes) return removeCard(report, nodeId, changes.removeCard);
   if (object(changes) && Object.keys(changes).length === 1 && 'textEdits' in changes) return applyTextEdits(report, nodeId, changes.textEdits);
@@ -142,18 +145,8 @@ export function applyCardChanges(report: Investigation, nodeId: string | null, c
 
   const updated = { ...node } as InvestigationNode & Record<string, unknown>;
   for (const [field, value] of Object.entries(changes)) {
-    if (field === 'actionProgress') {
-      if (Object.keys(changes).length !== 1 || !object(value) ||
-          Object.keys(value).some(key => !['index', 'status'].includes(key)) ||
-          typeof value.index !== 'number' || !Number.isInteger(value.index) ||
-          !node.content?.[value.index] || node.content[value.index].type !== 'action' ||
-          !['pending', 'done', 'rejected'].includes(value.status as string)) {
-        throw new Error('Select a valid action and progress status.');
-      }
-      updated.content = node.content.map((block, index) => index === value.index
-        ? { ...block, actionStatus: value.status as ActionStatus } : block);
-    } else if (field === 'blocks') {
-      updated.content = editBlocks(node.content ?? [], value);
+    if (field === 'blocks') {
+      updated.content = editBlocks(node.content ?? [], value, new Set(report.nodes.flatMap(n => n.content?.map(b => b.id) ?? [])));
     } else if (!fields.includes(field)) {
       throw new Error('This card field cannot be edited.');
     } else if (value === null && !['title', 'executionScenarios'].includes(field)) {

@@ -1,4 +1,5 @@
 import type { Investigation, InvestigationNode, SourceReference } from '../../../../shared/inspection';
+import { reviewTargets } from '../../../../shared/review';
 import type { SavedInvestigation } from '../../../../shared/workspace';
 
 const categories = { primary: 'Primary', influencing: 'Influencing', knowledge: 'Knowledge' } as const;
@@ -58,15 +59,10 @@ export function nodeToMarkdown(report: Investigation, node: InvestigationNode, h
     }
   }
   if (node.content?.length) {
-    lines.push('**Statements and actions**');
+    lines.push('**Findings**');
     for (const block of node.content) {
       const title = block.title ? plain(block.title) + ' · ' : '';
-      if (block.type === 'action') {
-        const status = block.actionStatus ?? 'pending';
-        lines.push('- [' + (status === 'done' ? 'x' : ' ') + '] **' + title + 'Action — ' + status + '**\n\n  ' + block.text.replace(/\n/g, '\n  '));
-      } else {
-        lines.push('**' + title + plain(block.type) + '**\n\n' + (block.type.toLowerCase() === 'code' ? fence(block.text) : block.text));
-      }
+      lines.push('**' + title + plain(block.type) + '** (ID: ' + plain(block.id) + ')\n\n' + (block.type.toLowerCase() === 'code' ? fence(block.text) : block.text));
       if (block.status) lines.push('AI assessment: ' + plain(block.status));
       if (block.source) lines.push('Source: ' + source(block.source));
     }
@@ -102,5 +98,12 @@ export function reportToMarkdown(saved: SavedInvestigation, issueKey = saved.rep
     }
   }
   if (report.remainingQuestions?.length) lines.push('## Remaining questions', report.remainingQuestions.map(q => '- ' + q.replace(/\n/g, '\n  ')).join('\n'));
+  lines.push('## Developer assessments');
+  const decisions = new Map((saved.assessments ?? []).map(a => [a.targetId, a]));
+  for (const target of reviewTargets(report)) {
+    const assessment = decisions.get(target.id);
+    lines.push('**' + plain(target.label) + '** · ' + (assessment?.decision ?? 'unreviewed') + ' (target: ' + plain(target.id) + ')' +
+      (assessment?.comment ? '\n\n' + assessment.comment : ''));
+  }
   return lines.join('\n\n') + '\n';
 }

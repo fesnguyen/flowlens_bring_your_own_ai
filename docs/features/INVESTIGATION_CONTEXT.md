@@ -11,13 +11,13 @@ Each released developer preset revision has its own immutable ID, name, and inst
 
 ## Copy Investigation Prompt
 
-Prepare a request for the user's AI to conduct an investigation. Combine the fixed FlowLens requirements, selected strategy, authorized Jira issue context, and the full [version 2 schema](../../shared/flowlens.schema.json).
+Prepare a request for the user's AI to conduct an investigation. Combine the fixed FlowLens requirements, selected strategy, authorized Jira issue context, and the full [version 3 schema](../../shared/flowlens.schema.json).
 
 FlowLens defines the report structure, node and relationship semantics, evidence integrity, and platform constraints. Shared output instructions require concise self-contained statements, strategy-defined content categories, optional evidence, and separate pending action suggestions. They apply to all strategies without changing historical strategy instructions. The selected strategy defines the methodology, including research sequence, techniques, and priorities. **Export prompt with attachments** supplies the same investigation materials and includes permitted Jira attachments and an attachment manifest. Both delivery paths supply the selected strategy ID and ask the AI to copy it into the report's `strategyId` field.
 
 ## Copy Strategy Builder Prompt
 
-Open Strategy Builder from Manage Strategies in a spacious top-right modal dialog (approximately 70% of the app width, widening on narrow panels), without inserting a section above reports. Prepare a request for the user's AI to help author a reusable strategy. In both scenarios, include FlowLens's purpose and capabilities, the complete v2 schema, report semantics, and instructions for collaborating with the user. Ask the AI to help the user articulate their investigation goals, preferences, rules, and methodology. The result is a strategy JSON file with `name` and `instructions` that the user can review and import.
+Open Strategy Builder from Manage Strategies in a spacious top-right modal dialog (approximately 70% of the app width, widening on narrow panels), without inserting a section above reports. Prepare a request for the user's AI to help author a reusable strategy. In both scenarios, include FlowLens's purpose and capabilities, the complete v3 schema, report semantics, and instructions for collaborating with the user. Ask the AI to help the user articulate their investigation goals, preferences, rules, and methodology. The result is a strategy JSON file with `name` and `instructions` that the user can review and import.
 
 | Scenario | Context | What the user and AI work on |
 |---|---|---|
@@ -29,3 +29,7 @@ Report referencing is optional and uses one explicitly chosen investigation from
 The two clipboard actions provide feedback and selectable text when clipboard access fails. FlowLens prepares the materials and the user controls what they send to their AI. Strategy refinement happens through that conversation and the user’s next JSON import.
 
 See [Investigation Context Builder](../implementation/INVESTIGATION_CONTEXT_BUILDER.md) for composition and [Investigation Management](INVESTIGATION_MANAGEMENT.md#strategy-attribution) for report association.
+
+## Refine an investigation
+
+Copy Refinement Prompt from the selected saved report. It includes the original strategy (including removed strategies if available to the current account), authorized current Jira context, the saved original report, all review decisions/comments, and the v3 contract. The AI resolves feedback against evidence and returns a complete revised report in the refinement envelope. If the original strategy is recorded but unavailable, require the original strategy file rather than silently substituting another. Strategy Builder remains a separate workflow for improving reusable methodology.

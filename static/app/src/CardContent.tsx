@@ -1,9 +1,8 @@
 
-import { useState } from 'react';
 import { Markdown } from './Markdown';
 import { EditableCard, useCardSession, type Field } from './EditableCard';
 import type { CardChanges } from '../../../shared/card_edit';
-import type { ActionStatus, ContentBlock, Investigation, InvestigationNode, SourceReference } from '../../../shared/inspection';
+import type { ContentBlock, Investigation, InvestigationNode, SourceReference } from '../../../shared/inspection';
 
 function SourceDetails({ source }: { source: SourceReference }) {
   return (
@@ -17,35 +16,12 @@ function SourceDetails({ source }: { source: SourceReference }) {
   );
 }
 
-type ActionControls = {
-  disabled: boolean;
-  onStatus: (status: ActionStatus) => Promise<{ ok: true } | { ok: false; message: string; reload?: boolean }>;
-  onRefresh: () => Promise<unknown>;
-};
-
-function BlockDetails({ block, action, cardKey, nodeId, fields, remove }: {
-  block: ContentBlock; action?: ActionControls; cardKey: string; nodeId: string; fields: Field[]; remove?: () => CardChanges;
+function BlockDetails({ block, cardKey, nodeId, fields, remove, review }: {
+  block: ContentBlock; cardKey: string; nodeId: string; fields: Field[]; remove?: () => CardChanges; review?: React.ReactNode;
 }) {
-  const [error, setError] = useState<{ message: string; reload?: boolean }>();
-  const [busy, setBusy] = useState(false);
-  const status = block.actionStatus ?? 'pending';
-  const isAction = block.type === 'action';
-  const label = block.title ?? (isAction ? undefined : block.type === 'note' || block.type === 'statement' ? undefined : block.type);
-  async function setStatus(value: ActionStatus) {
-    if (!action || action.disabled || busy || error?.reload) return;
-    setBusy(true);
-    setError(undefined);
-    try {
-      const result = await action.onStatus(value);
-      if (!result.ok) setError(result);
-    } catch {
-      setError({ message: 'Could not confirm the action update. Reload before retrying.', reload: true });
-    } finally {
-      setBusy(false);
-    }
-  }
+  const label = block.title ?? (block.type === 'note' || block.type === 'statement' ? undefined : block.type);
   const session = useCardSession();
-  return <div className={(block.type.toLowerCase() === 'code' ? 'node-content-block' : 'statement-block' + (isAction ? ' action-statement action-' + status : '')) + (session.active === cardKey ? ' card-editing' : '')}>
+  return <div className={(block.type.toLowerCase() === 'code' ? 'node-content-block' : 'statement-block') + (session.active === cardKey ? ' card-editing' : '')}>
     <EditableCard cardKey={cardKey} nodeId={nodeId} label={label ?? 'statement'} fields={fields} copyText={block.text} remove={remove} empty={values => !values[values.length - 1].trim()}
       read={actions => block.type.toLowerCase() === 'code' ?
     <details>
@@ -54,53 +30,30 @@ function BlockDetails({ block, action, cardKey, nodeId, fields, remove }: {
     </details> : <>
 
     <div className="statement-line">
-      {isAction && action && <input type="checkbox" className="action-checkbox"
-        aria-label={'Mark action done: ' + block.text} checked={status === 'done'}
-        disabled={action.disabled || busy || Boolean(error?.reload) || status === 'rejected'}
-        onChange={event => void setStatus(event.currentTarget.checked ? 'done' : 'pending')} />}
       <div className="statement-text">
         {label && <p className="statement-label"><Markdown text={label} inline /></p>}
         <Markdown text={block.text} />
       </div>
       {actions}
     </div>
-    {isAction && action && <div className="action-controls">
-      <label>Progress <select aria-label={'Action progress: ' + block.text} value={status}
-        disabled={action.disabled || busy || Boolean(error?.reload)}
-        onChange={event => void setStatus(event.currentTarget.value as ActionStatus)}>
-        <option value="pending">Pending</option><option value="done">Done</option><option value="rejected">Rejected</option>
-      </select></label>
-      {busy && <span role="status">Saving…</span>}
-    </div>}
-    {error && <div role="alert" className="error-text">{error.message}
-      {error.reload && action && <button type="button" className="button button-quiet" disabled={busy || action.disabled}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            const latest = await action.onRefresh();
-            if (latest) setError(undefined);
-          } finally { setBusy(false); }
-        }}>Reload report</button>}
-    </div>}
     </>} />
     {block.status && <p className="finding-status">AI assessment: {block.status}</p>}
     {block.source && <SourceDetails source={block.source} />}
+    {review}
   </div>;
 }
 
 /** Render the applicable fields, evidence and relationships inside an investigation card. */
-export function CardContent({ node, report, cardKey, onSelect, actionDisabled, onActionStatus, onRefresh }: {
+export function CardContent({ node, report, cardKey, onSelect, renderReview }: {
   cardKey: string;
   node: InvestigationNode;
   report: Investigation;
   onSelect: (id: string) => void;
-  actionDisabled: boolean;
-  onActionStatus: (index: number, status: ActionStatus) => ReturnType<ActionControls['onStatus']>;
-  onRefresh: ActionControls['onRefresh'];
+  renderReview: (blockId: string) => React.ReactNode;
 }) {
   const session = useCardSession();
   const blockChanges = (omit?: number) => (node.content ?? []).flatMap((block, index) => index === omit ? [] : [{ index, title: block.title, text: block.text, type: block.type }]);
-  const scalar = (label: string, field: string, text: string) => <BlockDetails block={{ type: label, text }}
+  const scalar = (label: string, field: string, text: string) => <BlockDetails block={{ id: field, type: label, text }}
     cardKey={cardKey + ':' + field} nodeId={node.id} fields={[{ label, value: text, path: [field], optional: true }]} remove={() => ({ textEdits: [{ path: [field], value: null }] })} />;
   function relationship(link: Investigation['relationships'][number]) {
     const index = report.relationships.indexOf(link);
@@ -191,18 +144,17 @@ export function CardContent({ node, report, cardKey, onSelect, actionDisabled, o
         </section>
       )}
 
-      {node.content?.map((block, index) => <BlockDetails key={index + ':' + block.type} block={block} nodeId={node.id} cardKey={cardKey + ':block:' + index}
+      {node.content?.map((block, index) => <BlockDetails key={block.id} block={block} nodeId={node.id} cardKey={cardKey + ':block:' + index}
         fields={[{ label: 'Title', title: true, value: block.title ?? '', path: ['content', index, 'title'], optional: true },
           { label: 'Content', value: block.text, path: ['content', index, 'text'], literal: block.type.toLowerCase() === 'code' }]}
         remove={() => ({ removeCard: ['content', index] })}
-        action={block.type === 'action' ? { disabled: actionDisabled, onStatus: status => onActionStatus(index, status), onRefresh } : undefined} />)}
+        review={renderReview(block.id)} />)}
       <div className="inline-add-actions">
         <button className="button button-quiet" type="button" disabled={session.disabled} onClick={() => void session.start(cardKey + ':new:note')}>+ Statement</button>
-        <button className="button button-quiet" type="button" disabled={session.disabled} onClick={() => void session.start(cardKey + ':new:action')}>+ Action</button>
         {node.kind === 'influencing' && !node.executionScenarios?.length && <button className="button button-quiet" type="button"
           disabled={session.disabled} onClick={() => void session.start(cardKey + ':new:scenarios')}>+ Execution scenarios</button>}
       </div>
-      {(['note','action'] as const).map(type => <EditableCard key={type} cardKey={cardKey + ':new:' + type} nodeId={node.id}
+      {(['note'] as const).map(type => <EditableCard key={type} cardKey={cardKey + ':new:' + type} nodeId={node.id}
         label={'new ' + type} newCard copyText="" read={() => null}
         fields={[{ label: 'Type', value: type, title: true }, { label: 'Title', value: '', title: true, optional: true }, { label: 'Content', value: '' }]}
         changes={values => ({ blocks: [...blockChanges(), { type: values[0], title: values[1], text: values[2] }] })} />)}

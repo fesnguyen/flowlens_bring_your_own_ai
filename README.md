@@ -9,11 +9,11 @@ Start with the [Project Overview](docs/PROJECT_OVERVIEW.md) and [Features Overvi
 FlowLens prepares the investigation materials and validates the result. You choose the AI and give it access to the relevant source code; FlowLens does not call an AI service or execute suggested code changes.
 
 1. Select a built-in preset or use **Manage Strategies** → **Import Strategy** to add your own reusable strategy JSON. Open **Strategy Builder** and use **Copy Strategy Builder Prompt** to create or refine a strategy with your AI, optionally referencing a saved report.
-2. Use **Copy Prompt** (Copy Investigation Prompt) to copy the selected strategy, authorized Jira issue context, and the [version 2 report contract](shared/flowlens.schema.json). **Export prompt with attachments** packages the same materials and permitted Jira attachments into a ZIP file.
+2. Use **Copy Prompt** (Copy Investigation Prompt) to copy the selected strategy, authorized Jira issue context, and the [version 3 report contract](shared/flowlens.schema.json). **Export prompt with attachments** packages the same materials and permitted Jira attachments into a ZIP file.
 3. Run the investigation with your preferred AI, then use **Import Report** to validate the returned JSON and choose a report name. Each confirmed import is saved independently to the current Jira issue.
 4. Select one or more saved reports in the Investigation Explorer. Expand primary nodes (target behaviors), influencing nodes (relevant implementation), and knowledge nodes (technical context). Use **Show diagrams** for optional primary-centered reference diagrams with clickable node navigation.
-5. Copy individual statements, edit card titles, descriptions and content in place, or delete optional content using the card actions. Saving an empty removable card also deletes it after confirmation. Track AI-suggested actions as Pending, Done, or Rejected.
-6. Use **Copy Markdown report** to copy the latest saved report, including confirmed edits and action progress, for human or AI review. JSON remains the import format.
+5. Copy individual statements, edit card titles, descriptions and content in place, or delete optional content using the card actions. Saving an empty removable card also deletes it after confirmation. Review findings as Accepted, Questioned, or Rejected; add a comment when useful.
+6. Use **Copy Markdown report** to copy the latest saved report, including confirmed edits and review decisions, for human or AI review. JSON remains the import format. Use **Copy Refinement Prompt** and **Import Revision** to iterate on the same report; unchanged assessments remain and changed findings return to review.
 
 The Explorer supports light and dark themes, expandable cards, and a compact mode that retains the main toolbar and saved report list. See the [Investigation Explorer specification](docs/features/INVESTIGATION_VISUALIZATION.md) for details.
 
@@ -115,7 +115,7 @@ Manifest changes require redeployment and sometimes an installation upgrade.
 
 - `src/index.ts`: resolver definitions and the exported Forge handler.
 - `src/definitions.ts`: shared type contract for the Bridge/resolver connection.
-- `shared/`: version 2 JSON schema, validation, report editing, strategy contracts, and workspace types.
+- `shared/`: version 3 JSON schema, validation, report editing, strategy contracts, and workspace types.
 - `static/app/`: React/TypeScript UI, HTML entry, Vite configuration, and frontend TypeScript configuration.
 - `tests/`: automated investigation, prompt, validation and persistence tests.
 - `manifest.yml`: Jira issue panel, resolver handler, static resource, tunnel port, and Node.js runtime.

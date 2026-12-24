@@ -3,13 +3,13 @@
 **Authority:** Level 3 — Feature Specification  
 **Parent:** [Features Overview](FEATURES_OVERVIEW.md)
 
-The version 2 [JSON Schema](../../shared/flowlens.schema.json) is the authoritative field contract. Each file describes one investigation and all its targets. Supported Markdown is ordinary string data in the existing textual fields. A report may include a top-level `strategyId` copied from the investigation prompt. The import timestamp, saved ID, and storage revision belong to the application record.
+The version 3 [JSON Schema](../../shared/flowlens.schema.json) is the authoritative field contract. Each file describes one investigation and all its targets. Supported Markdown is ordinary string data in the existing textual fields. A report may include a top-level `strategyId` copied from the investigation prompt. The import timestamp, saved ID, and storage revision belong to the application record.
 
 ## Report fields
 
 | Field | Requirement |
 |---|---|
-| `version` | Required, integer value `2`. |
+| `version` | Required, integer value `3`. |
 | `issue` | Required object with Jira issue `key`. |
 | `investigation` | Required object with `name` and `summary`. `repository` and `revision` are optional. |
 | `nodes` | Required array with at least one primary target. Each node requires a unique report-local `id`, `title`, and `kind`. |
@@ -19,22 +19,21 @@ The version 2 [JSON Schema](../../shared/flowlens.schema.json) is the authoritat
 
 ## Node fields
 
-Every newly generated primary, influencing, and knowledge node includes a concise `subheader` explaining what it is and why it matters to the investigated outcome. It remains optional in validation so stored and older version 2 reports remain readable. Each category can include ordered `content` blocks. The required report and node identity, node kinds, references and relationship semantics form the strict foundation. The strategy chooses the content categories and ordering rather than a fixed template of specialized sections. A block requires a free-form `type` string and `text`, with optional `title`, AI-assessment `status`, and `source`. Use one concise, independently useful statement per block; retain exact code excerpts and evidence when necessary. Unknown statement categories render as readable prose, not arbitrary JSON fields.
+Every newly generated primary, influencing, and knowledge node includes a concise `subheader` explaining what it is and why it matters to the investigated outcome. It remains optional in validation so stored and migrated legacy reports remain readable. Each category can include ordered `content` blocks. The required report and node identity, node kinds, references and relationship semantics form the strict foundation. The strategy chooses the content categories and ordering rather than a fixed template of specialized sections. A block requires a stable unique `id`, a free-form `type` string and `text`, with optional `title`, AI-assessment `status`, and `source`. Use one concise, independently useful statement per block; retain exact code excerpts and evidence when necessary. Unknown statement categories render as readable prose, not arbitrary JSON fields.
 
 Reserved types:
 
 | Type | Meaning |
 |---|---|
-| `action` | A concrete suggested developer action. Nonblank text is required. Optional `actionStatus` is `pending`, `done`, or `rejected`; omitted means pending. Newly generated suggestions must be pending. Developer progress is separate from the AI-assessment `status` field. |
 | `code` | A verbatim excerpt, displayed literally rather than rendered as Markdown prose. |
-| Any other type | A strategy-defined information statement (e.g. finding, warning, verification question). Cannot contain `actionStatus`. |
+| Any other type | A strategy-defined information statement (e.g. finding, warning, verification question). Developer decisions are excluded from every block. |
 
 Example:
 
 ```json
 [
-  {"type":"finding","text":"Both request modes use the same validation service."},
-  {"type":"action","text":"Verify both modes reject empty input.","actionStatus":"pending"}
+  {"id":"shared-validation","type":"finding","text":"Both request modes use the same validation service."},
+  {"id":"validation-gap","type":"question","text":"Do both modes reject empty input?"}
 ]
 ```
 
@@ -60,3 +59,9 @@ Each relationship requires `kind`, `source`, and `target` and may include a `des
 | `relatedKnowledge` | Influencing → Knowledge, stored in this order for consistency. It describes technical relevance and has no execution semantics. |
 
 Each influencing or knowledge node links directly to at least one primary node through its corresponding relationship type. Shared nodes use one ID across all their links. The investigation is complete when its findings are useful and verifiable, even with open questions and no root-cause assessment. See [Schema and Validation](../implementation/JSON_SCHEMA_VALIDATION.md).
+
+## Human assessment contract
+
+The report contains only AI research and evidence. Application-owned assessments are separate records: `{ targetId, decision, comment? }`, with decision accepted, questioned or rejected. Omission means unreviewed. The overview (summary, diagnostics, remaining questions), each unique node's structured details and relationships, and every content block are review targets. IDs use stable node/finding identity rather than array positions.
+
+Refinement returns `{ baseRevision, report }`, where the report is the complete v3 report. The base revision must match the current reviewed snapshot. The original issue and strategy attribution are immutable. Unchanged review targets retain decisions; changed or new targets are unreviewed; removed findings remain in the archived report. A repository/revision change resets all current review decisions.

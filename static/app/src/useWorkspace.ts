@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyCardChanges, type CardSave } from '../../../shared/card_edit';
+import { applyReview, carryAssessments, parseRefinement } from '../../../shared/review';
+import { validateInspection } from '../../../shared/import_inspection';
+import schemaText from '../../../shared/flowlens.schema.json?raw';
+import { buildRefinementContext } from './inspection/context_builder';
 import { defaultResearchMethod } from '../../../shared/research_methods';
 import {
   emptyStrategyLibrary, presetStrategies, importStrategy, removeStrategy as markStrategyRemoved, strategyIdentity,
@@ -41,6 +45,7 @@ function previewApi(): WorkspaceApi {
       importedAt: '2026-12-14T02:12:00Z' },
   ];
   let nextKey = 3;
+  const archives = new Map<string, SavedInvestigation>();
   let library = emptyStrategyLibrary;
   const list = () => savedReports.map(summarizeInvestigation);
   return {
@@ -67,13 +72,33 @@ function previewApi(): WorkspaceApi {
       const entry = savedReports.find(item => item.id === id);
       if (!entry || entry.revision !== revision) return { ok: false, message: 'Reload the saved investigation.', reload: true };
       try {
-        const saved = { ...entry, report: applyCardChanges(entry.report, nodeId, changes), revision: String(nextKey++) };
+        const report = changes.review ? entry.report : applyCardChanges(entry.report, nodeId, changes);
+        const assessments = changes.review ? applyReview(report, entry.assessments ?? [], changes.review) : carryAssessments(entry.report, report, entry.assessments ?? []);
+        const saved = { ...entry, report, assessments, revision: String(nextKey++) };
         if (saved.report.investigation.name !== entry.report.investigation.name) saved.report = { ...saved.report, investigation: { ...saved.report.investigation, name: availableInvestigationName(saved.report.investigation.name, list().filter(flow => flow.id !== id)) } };
         savedReports = savedReports.map(item => item.id === id ? saved : item);
         return ok(saved);
       } catch (error) {
         return { ok: false, message: errorMessage(error, 'Could not save this card.') };
       }
+    },
+    refineIssueAnalysis: async ({ id, revision, text }) => {
+      const entry = savedReports.find(item => item.id === id);
+      if (!entry || entry.revision !== revision) return { ok: false, message: 'Report changed.', reload: true };
+      try {
+        const report = parseRefinement(JSON.parse(text), entry.report, revision);
+        validateInspection(report);
+        report.investigation.name = entry.report.investigation.name;
+        const saved = { ...entry, report, revision: String(nextKey++), assessments: carryAssessments(entry.report, report, entry.assessments ?? []),
+          history: [...(entry.history ?? []), { id: revision, archivedAt: new Date().toISOString() }] };
+        archives.set(id + ':' + revision, entry);
+        savedReports = savedReports.map(item => item.id === id ? saved : item);
+        return ok(saved);
+      } catch (error) { return { ok: false, message: errorMessage(error, 'Invalid refinement.') }; }
+    },
+    getInvestigationHistory: async ({ id, revision }) => {
+      const entry = archives.get(id + ':' + revision);
+      return entry ? ok(entry) : { ok: false, message: 'Archived revision not found.' };
     },
     deleteIssueFlow: async ({ id }) => {
       savedReports = savedReports.filter(item => item.id !== id);
@@ -103,6 +128,8 @@ async function connect(preview: boolean): Promise<WorkspaceApi> {
     listIssueFlows: () => invoke('listIssueFlows'),
     getIssueFlow: args => invoke('getIssueFlow', args),
     importIssueAnalysis: args => invoke('importIssueAnalysis', args),
+    refineIssueAnalysis: args => invoke('refineIssueAnalysis', args),
+    getInvestigationHistory: args => invoke('getInvestigationHistory', args),
     saveInvestigationCard: args => invoke('saveInvestigationCard', args),
     deleteIssueFlow: args => invoke('deleteIssueFlow', args),
     getStrategies: () => invoke('getStrategies'),
@@ -339,6 +366,60 @@ export function useWorkspace(preview: boolean) {
     }
   }
 
+  async function copyRefinement(id: string, revision: string) {
+    if (!api || lock.current) return;
+    lock.current = true; setMutation('copy-report'); setNotice(undefined); setReportCopyFallback(undefined);
+    try {
+      const prompt = (async () => {
+        const saved = unwrap(await api.getIssueFlow({ id }));
+        if (saved.revision !== revision) throw new Error('Report changed. Reload it before copying a refinement prompt.');
+        const issue = preview ? { issueId: 'preview', key: saved.report.issue.key, title: 'Preview investigation' } : await (async () => {
+          const { makeInvoke } = await import('@forge/bridge');
+          const result = await makeInvoke<ResolverDefinitions>()('getInspectionIssue', { includeAttachments: false });
+          if (!result.ok) throw new Error(result.message);
+          return result.issue;
+        })();
+        return buildRefinementContext(schemaText, saved, issue, [...presetStrategies, ...(library?.strategies ?? []), ...(library?.removedStrategies ?? [])]);
+      })();
+      const result = await copyPrompt(prompt, navigator.clipboard);
+      if (result.copied) setNotice({ message: 'Refinement prompt copied.' });
+      else setReportCopyFallback(result.text);
+    } catch (error) { setNotice({ message: errorMessage(error, 'Could not copy the refinement prompt.'), error: true }); }
+    finally { lock.current = false; setMutation(undefined); }
+  }
+
+  async function importRefinement(id: string, revision: string, file: File) {
+    if (!api || lock.current) return;
+    lock.current = true; setMutation('import'); setNotice(undefined);
+    try {
+      if (file.size > maxImportPayloadBytes) throw new Error('The file exceeds 450 KB.');
+      const text = await file.text();
+      const current = details[id]?.saved;
+      if (!current) throw new Error('Reload the report before refining.');
+      const refined = parseRefinement(JSON.parse(text), current.report, revision);
+      validateInspection(refined);
+      if (jsonBytes({ id, revision, text }) > maxImportPayloadBytes) throw new Error('The refinement exceeds 450 KB.');
+      const result = await api.refineIssueAnalysis({ id, revision, text });
+      if (!result.ok) { setNotice({ message: result.message, error: true, reload: result.reload }); return; }
+      requests.current.delete(id);
+      setFlows(current => current.map(flow => flow.id === id ? summarizeInvestigation(result.value) : flow));
+      setDetails(current => ({ ...current, [id]: { id, saved: result.value } }));
+      setNotice({ message: 'Refined report saved. Changed findings are unreviewed.' });
+    } catch (error) { setNotice({ message: errorMessage(error, 'Could not import the refinement. Reload before retrying.'), error: true, reload: true }); }
+    finally { lock.current = false; setMutation(undefined); }
+  }
+
+  async function copyHistory(id: string, revision: string) {
+    if (!api || lock.current) return;
+    lock.current = true; setMutation('copy-report'); setNotice(undefined); setReportCopyFallback(undefined);
+    try {
+      const result = await copyPrompt(api.getInvestigationHistory({ id, revision }).then(unwrap).then(saved => reportToMarkdown(saved)), navigator.clipboard);
+      if (result.copied) setNotice({ message: 'Archived report copied.' });
+      else setReportCopyFallback(result.text);
+    } catch (error) { setNotice({ message: errorMessage(error, 'Could not copy archived report.'), error: true }); }
+    finally { lock.current = false; setMutation(undefined); }
+  }
+
   async function removeFlow(id: string) {
     if (!api || lock.current) return false;
     lock.current = true;
@@ -384,7 +465,7 @@ export function useWorkspace(preview: boolean) {
 
   return {
     issueKey, flows, details, selected, loading, listError, reload, toggleFlow, loadFlow, saveCard, library, libraryError,
-    libraryLoading, addStrategy, removeStrategy, mutation, notice, prepareImport, importReport, copyReport, removeFlow, reportCopyFallback,
+    libraryLoading, addStrategy, removeStrategy, mutation, notice, prepareImport, importReport, copyReport, copyRefinement, importRefinement, copyHistory, removeFlow, reportCopyFallback,
     dismissReportCopyFallback: () => setReportCopyFallback(undefined),
     retryLibrary: async () => {
       if (api) await reloadLibrary();

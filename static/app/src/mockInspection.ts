@@ -1,7 +1,7 @@
 import type { Investigation } from '../../../shared/inspection';
 
 export const mockInspection: Investigation = {
-  version: 2,
+  version: 3,
   issue: { key: 'FL-1' },
   investigation: {
     name: 'Audio output',
@@ -42,7 +42,7 @@ export const mockInspection: Investigation = {
 
 /** Fictional standalone workspace sample, matching the approved design's report hierarchy. */
 export const mockWorkspaceInspection: Investigation = {
-  version: 2,
+  version: 3,
   issue: { key: mockInspection.issue.key },
   investigation: {
     name: 'Unified Talk and Text interaction',
@@ -53,9 +53,9 @@ export const mockWorkspaceInspection: Investigation = {
       expectedBehavior: 'Route both Talk and Text through the same request processing flow.' },
     { id: 'request', kind: 'influencing', title: 'Request service', subheader: 'Coordinates incoming requests; its validation path determines whether both modes behave consistently.', responsibility: 'Validate and coordinate incoming requests.',
       content: [
-        { type: 'finding', text: 'Talk and Text converge on the same request service.' },
-        { type: 'action', text: 'Verify that both request modes use the same validation path.' },
-        { type: 'action', text: 'Confirm the common response contract.', actionStatus: 'done' },
+        { id: 'request-convergence', type: 'finding', text: 'Talk and Text converge on the same request service.' },
+        { id: 'validation-question', type: 'question', text: 'Verify that both request modes use the same validation path.' },
+        { id: 'response-contract', type: 'recommendation', text: 'Confirm the common response contract.' },
       ] },
     { id: 'context', kind: 'influencing', title: 'Conversation context', subheader: 'Assembles conversation history for each request, ensuring both modes receive equivalent context.', responsibility: 'Prepare context for each interaction.' },
     { id: 'provider', kind: 'influencing', title: 'Response provider', subheader: 'Generates the response and determines whether text and audio follow the shared contract.', responsibility: 'Generate response text and audio when requested.' },

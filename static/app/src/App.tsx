@@ -297,8 +297,8 @@ export default function App() {
       {workspace.reportCopyFallback && (
         <div className="inspection-prompt-fallback">
           <div className="report-copy-actions">
-            <label htmlFor="markdown-report">Clipboard unavailable — copy the Markdown report manually</label>
-            <button type="button" className="button button-quiet icon-button" aria-label="Close Markdown report" onClick={workspace.dismissReportCopyFallback}><X size={15}/></button>
+            <label htmlFor="markdown-report">Clipboard unavailable — copy the text manually</label>
+            <button type="button" className="button button-quiet icon-button" aria-label="Close copy fallback" onClick={workspace.dismissReportCopyFallback}><X size={15}/></button>
           </div>
           <textarea id="markdown-report" readOnly rows={6} value={workspace.reportCopyFallback} onFocus={event => event.currentTarget.select()}/>
         </div>
@@ -393,6 +393,10 @@ export default function App() {
                     if (detail?.saved) return (
                       <InvestigationExplorer key={flow.id} saved={detail.saved} strategies={availableStrategies} history={historicalStrategies} attribution={flow} disabled={Boolean(mutation)} expansion={expansion} navigation={diagramNavigation} onNavigationHandled={() => setDiagramNavigation(undefined)}
                         onCopyReport={() => void workspace.copyReport(flow.id)}
+                        onRefinePrompt={() => void workspace.copyRefinement(flow.id, detail.saved!.revision)}
+                        onRefineImport={async file => { if (await ask({ title: 'Import revised report?', message: 'The current reviewed report will be archived. Changed findings will require review again.', confirmLabel: 'Import revision' })) void workspace.importRefinement(flow.id, detail.saved!.revision, file); }}
+                        onCopyHistory={revision => void workspace.copyHistory(flow.id, revision)}
+                        refinementDisabled={Boolean(busy || workspace.libraryLoading)}
                         onSave={workspace.saveCard} onRefresh={() => workspace.loadFlow(flow.id, true)}
                         onDirty={dirty => {
                           if (dirty) dirtyReports.current.add(flow.id);

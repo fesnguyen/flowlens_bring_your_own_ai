@@ -1,0 +1,478 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowlens.dev/schemas/flowlens.v2.schema.json",
+  "title": "FlowLens Investigation Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "issue",
+    "investigation",
+    "nodes",
+    "relationships"
+  ],
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "strategyId": {
+      "description": "Opaque prompting strategy identifier supplied by FlowLens. Copy it exactly when provided.",
+      "type": "string",
+      "pattern": "^(?:[a-z][a-z0-9]*(?:-[a-z0-9]+){0,15}|custom:[0-9a-f]{64})$",
+      "maxLength": 80
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "investigation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "summary"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "relationships": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relationship"
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    },
+    "remainingQuestions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "$defs": {
+    "node": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "title",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "subheader": {
+              "description": "Brief description of what this node is and why it matters to the investigated outcome. Include for newly generated reports.",
+              "type": "string",
+              "minLength": 1
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/contentBlock"
+              }
+            },
+            "kind": {
+              "const": "primary"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/source"
+              }
+            },
+            "impacts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/impact"
+              }
+            },
+            "expectedBehavior": {
+              "type": "string",
+              "minLength": 1
+            },
+            "observedBehavior": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "title",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "subheader": {
+              "description": "Brief description of what this node is and why it matters to the investigated outcome. Include for newly generated reports.",
+              "type": "string",
+              "minLength": 1
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/contentBlock"
+              }
+            },
+            "kind": {
+              "const": "influencing"
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/source"
+              }
+            },
+            "impacts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/impact"
+              }
+            },
+            "responsibility": {
+              "type": "string",
+              "minLength": 1
+            },
+            "executionScenarios": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "title",
+            "kind"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "subheader": {
+              "description": "Brief description of what this node is and why it matters to the investigated outcome. Include for newly generated reports.",
+              "type": "string",
+              "minLength": 1
+            },
+            "content": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/contentBlock"
+              }
+            },
+            "kind": {
+              "const": "knowledge"
+            },
+            "references": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/reference"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "startLine": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "endLine": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "url"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^https?://[^\\s]+$"
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "contentBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Strategy-defined statement category. Reserved types: action (checklist item), code (literal excerpt)."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One brief, actionable or informative statement; retain the evidence necessary to understand it. Code blocks may contain exact excerpts."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional AI assessment label, independent of developer action progress."
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "actionStatus": {
+          "enum": [
+            "pending",
+            "done",
+            "rejected"
+          ],
+          "description": "Developer checklist status; only valid with type action. Omit or use pending for newly suggested actions."
+        }
+      },
+      "description": "One concise, independently useful statement. Choose a meaningful type for the strategy; use action for a suggested developer task and code for verbatim evidence.",
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "actionStatus"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "action"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "const": "action"
+              }
+            },
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "text": {
+                "pattern": "\\S",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "impact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nodeId",
+        "relationship",
+        "consequence",
+        "reason"
+      ],
+      "properties": {
+        "nodeId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relationship": {
+          "type": "string",
+          "minLength": 1
+        },
+        "consequence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verification": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "hypothesis",
+            "supported",
+            "uncertain"
+          ]
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "relationship": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "source",
+        "target"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "influence",
+            "knowledge",
+            "implementation",
+            "relatedKnowledge"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "hypothesis",
+            "supported",
+            "uncertain"
+          ]
+        },
+        "nodeIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

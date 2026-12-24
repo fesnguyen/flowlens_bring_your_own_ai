@@ -10,7 +10,7 @@ Every primary, influencing, and knowledge node must include a brief \`subheader\
 
 Use the flexible node content array instead of forcing every report into the same set of sections. Choose meaningful types and optional titles according to the selected strategy (for example finding, behavior, warning, evidence, question, or note). Use the existing structured source, reference, impact, and relationship fields when applicable. Category-specific text fields are optional; do not duplicate them in content blocks.
 
-When the investigation identifies a useful developer action, add a separate content block with type "action" and a concrete imperative text statement, such as "Verify which audio stream receives the playback volume." Attach it to the relevant node. Include source or assessment context when available. Suggested actions may involve verification, research, decisions, implementation, or testing; they are not commands to execute during the investigation. Omit actionStatus or set it to "pending"; only the developer decides whether an action is done or rejected. Do not turn factual findings into tasks or invent actions merely to fill a checklist.
+Present each meaningful finding as a concise statement a developer can independently assess. Give each content block a stable, unique id across the entire report. Separate distinct claims and retain evidence. Use a recommendation or question when helpful, but do not invent task checklists, duplicate Jira work or acceptance criteria, or assign developer review decisions. FlowLens records those decisions separately. AI assessment labels indicate evidence strength only. These output rules override incompatible instructions in older or custom strategies.
 
 Quote code verbatim with enough surrounding context to demonstrate the claim, such as the controlling condition or what happens next. Keep noncontiguous excerpts separate and leave out unrelated code.
 
@@ -18,7 +18,7 @@ Use Markdown in report prose. Mark decisive findings, mechanisms, execution cond
 
 # Report Contract
 
-Produce a downloadable flowlens-investigation.json with version 2. Use the supplied schema and the Jira issue key. Use a primary node for each investigated outcome, influencing nodes for implementation components, and knowledge nodes for relevant technical mechanisms. Give each node a unique ID and reuse the node across outcomes when it explains more than one.
+Produce a downloadable flowlens-investigation.json with version 3. Use the supplied schema and the Jira issue key. Use a primary node for each investigated outcome, influencing nodes for implementation components, and knowledge nodes for relevant technical mechanisms. Give each node a unique ID and reuse the node across outcomes when it explains more than one.
 
 - \`influence\` links an influencing node to each primary outcome it affects.
 - \`knowledge\` links a knowledge node to each primary outcome it helps explain.

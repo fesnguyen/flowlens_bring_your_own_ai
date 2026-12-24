@@ -6,6 +6,7 @@ import {
   investigationStorage, type InvestigationStore, type RecordChange, type RecordValue,
 } from '../src/investigation_storage';
 import { workspaceResolver } from '../src/workspace_resolver';
+import { blockTargetId, overviewTargetId } from '../shared/review';
 import { nameImportedReport } from '../shared/import_inspection';
 import { mockInspection } from '../static/app/src/mockInspection';
 
@@ -140,12 +141,12 @@ test('invalid payloads, references, versions and storage limits fail before any 
   const service = investigationStorage(store);
   const input = analysis();
   await assert.rejects(service.import(issue, '{'), /not valid JSON/);
-  await assert.rejects(service.import(issue, JSON.stringify({ ...input, version: 3 })), /Unsupported/);
+  await assert.rejects(service.import(issue, JSON.stringify({ ...input, version: 4 })), /Unsupported/);
   await assert.rejects(service.import(issue, JSON.stringify(analysis('OTHER-1'))), /belongs to OTHER-1/);
   input.relationships[0].target = 'missing';
   await assert.rejects(service.import(issue, JSON.stringify(input)), /refers to missing node/);
   input.relationships[0].target = 'playback';
-  input.nodes[0].content = [{ type: 'code', text: 'x'.repeat(230 * 1024) }];
+  input.nodes[0].content = [{ id: 'large', type: 'code', text: 'x'.repeat(230 * 1024) }];
   await assert.rejects(service.import(issue, JSON.stringify(input)), /220 KiB/);
   await assert.rejects(service.import(issue, 'x'.repeat(450_001)), /450 KB/);
   assert.equal(store.writes, 0);
@@ -392,25 +393,39 @@ test('report strategy name is captured on import and survives removal without mo
   assert.equal(saved.revision, imported.saved.revision);
 });
 
-test('developer action progress persists in the shared report and rejects stale or invalid updates', async () => {
+test('developer assessments persist separately, invalidate modified findings and archive refinements atomically', async () => {
   const store = new TransactionStore();
   const service = investigationStorage(store);
   const report = analysis();
-  const device = report.nodes.find(node => node.id === 'device')!;
-  device.content = [{ type: 'action', text: 'Verify fallback output.' }, { type: 'finding', text: 'Output is selected.' }];
+  report.nodes[2].content = [{ id: 'a', type: 'finding', text: 'Fallback output.' }, { id: 'b', type: 'finding', text: 'Output is selected.' }];
   const { saved } = await service.import(issue, JSON.stringify(report));
-  const done = await service.save(issue, saved.id, 'device', saved.revision, { actionProgress: { index: 0, status: 'done' } });
-  assert.equal(done.report.nodes.find(node => node.id === 'device')?.content?.[0].actionStatus, 'done');
-  await assert.rejects(service.save(issue, saved.id, 'device', saved.revision, { actionProgress: { index: 0, status: 'rejected' } }), /changed in another tab/);
-  await assert.rejects(service.save(issue, saved.id, 'device', done.revision, { actionProgress: { index: 1, status: 'done' } }), /valid action/);
-  assert.deepEqual(await investigationStorage(store).get(issue, saved.id), done);
+  const accepted = await service.save(issue, saved.id, null, saved.revision, { review: { targetId: blockTargetId('a'), decision: 'accepted' } });
+  const questioned = await service.save(issue, saved.id, null, accepted.revision, { review: { targetId: blockTargetId('b'), decision: 'questioned', comment: 'Verify' } });
+  assert.deepEqual(questioned.report, report);
+  await assert.rejects(service.save(issue, saved.id, null, saved.revision, { review: { targetId: overviewTargetId, decision: 'rejected' } }), /changed in another tab/);
+  await assert.rejects(service.save(issue, saved.id, null, questioned.revision, { review: { targetId: 'invalid', decision: 'accepted' } }), /Invalid review/);
+  const revised = structuredClone(report);
+  revised.nodes[2].content![1].text = 'Updated output evidence.';
+  const text = JSON.stringify({ baseRevision: questioned.revision, report: revised });
+  await assert.rejects(service.refine(issue, saved.id, accepted.revision, text), /changed/);
+  store.failures = 1;
+  await assert.rejects(service.refine(issue, saved.id, questioned.revision, text));
+  assert.deepEqual(await service.get(issue, saved.id), questioned);
+  const refined = await service.refine(issue, saved.id, questioned.revision, text);
+  assert.deepEqual(refined.assessments, accepted.assessments);
+  assert.equal(refined.id, saved.id);
+  assert.equal(refined.history?.length, 1);
+  assert.deepEqual(await service.getHistory(issue, saved.id, questioned.revision), questioned);
+  assert.deepEqual(await service.get(issue, saved.id), refined);
+  await service.remove(issue, saved.id);
+  assert.equal([...store.records.keys()].filter(k => k.includes(':history:')).length, 0);
 });
 
 test('overview and nested text edits persist with unique directory names and preserve immutable metadata', async () => {
   const store = new TransactionStore();
   const service = investigationStorage(store);
   const input = analysis();
-  input.nodes[0].content = [{ type: 'action', title: 'Original', text: 'Check it', actionStatus: 'done', source: { file: 'test.ts' } }];
+  input.nodes[0].content = [{ id: 'original', type: 'finding', title: 'Original', text: 'Check it', source: { file: 'test.ts' } }];
   input.diagnostics = [{ summary: 'Original diagnostic', nodeIds: [input.nodes[0].id], status: 'supported' }];
   const first = await service.import(issue, JSON.stringify(input));
   const second = await service.import(issue, JSON.stringify(input));
@@ -424,7 +439,7 @@ test('overview and nested text edits persist with unique directory names and pre
   const node = await service.save(issue, diagnostic.id, input.nodes[0].id, diagnostic.revision, { textEdits: [
     { path: ['content',0,'title'], value: 'Changed title' }, { path: ['content',0,'text'], value: 'Changed content' },
   ] });
-  assert.deepEqual(node.report.nodes[0].content?.[0], { type: 'action', title: 'Changed title', text: 'Changed content', actionStatus: 'done', source: { file: 'test.ts' } });
+  assert.deepEqual(node.report.nodes[0].content?.[0], { id: 'original', type: 'finding', title: 'Changed title', text: 'Changed content', source: { file: 'test.ts' } });
   await assert.rejects(service.save(issue, node.id, input.nodes[0].id, node.revision, { textEdits: [{ path: ['content',0,'source'], value: 'fake' }] }), /cannot be edited/);
   await assert.rejects(service.save(issue, node.id, null, node.revision, { textEdits: [{ path: ['relationships',0,'target'], value: 'other' }] }), /cannot be edited/);
   const collision = await service.save(issue, second.saved.id, null, second.saved.revision, { textEdits: [{ path: ['investigation','name'], value: 'Changed report' }] });

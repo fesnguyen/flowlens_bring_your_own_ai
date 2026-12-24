@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://flowlens.dev/schemas/flowlens.v2.schema.json",
+  "$id": "https://flowlens.dev/schemas/flowlens.v3.schema.json",
   "title": "FlowLens Investigation Report",
   "type": "object",
   "additionalProperties": false,
@@ -13,7 +13,7 @@
   ],
   "properties": {
     "version": {
-      "const": 2
+      "const": 3
     },
     "strategyId": {
       "description": "Opaque prompting strategy identifier supplied by FlowLens. Copy it exactly when provided.",
@@ -292,19 +292,27 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "id",
         "type",
         "text"
       ],
       "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Unique stable finding ID within the investigation. Retain when refining the same finding."
+        },
         "type": {
           "type": "string",
           "minLength": 1,
-          "description": "Strategy-defined statement category. Reserved types: action (checklist item), code (literal excerpt)."
+          "description": "Strategy-defined statement category. Code is reserved for literal excerpts; recommendations are informative findings, not tasks."
         },
         "text": {
           "type": "string",
           "minLength": 1,
-          "description": "One brief, actionable or informative statement; retain the evidence necessary to understand it. Code blocks may contain exact excerpts."
+          "description": "One concise, independently assessable finding with the evidence needed to understand it.",
+          "pattern": "\\S"
         },
         "title": {
           "type": "string",
@@ -313,61 +321,13 @@
         "status": {
           "type": "string",
           "minLength": 1,
-          "description": "Optional AI assessment label, independent of developer action progress."
+          "description": "Optional AI assessment label; never a developer review decision."
         },
         "source": {
           "$ref": "#/$defs/source"
-        },
-        "actionStatus": {
-          "enum": [
-            "pending",
-            "done",
-            "rejected"
-          ],
-          "description": "Developer checklist status; only valid with type action. Omit or use pending for newly suggested actions."
         }
       },
-      "description": "One concise, independently useful statement. Choose a meaningful type for the strategy; use action for a suggested developer task and code for verbatim evidence.",
-      "allOf": [
-        {
-          "if": {
-            "required": [
-              "actionStatus"
-            ],
-            "type": "object"
-          },
-          "then": {
-            "properties": {
-              "type": {
-                "const": "action"
-              }
-            },
-            "type": "object"
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "const": "action"
-              }
-            },
-            "type": "object"
-          },
-          "then": {
-            "properties": {
-              "text": {
-                "pattern": "\\S",
-                "type": "string"
-              }
-            },
-            "type": "object"
-          }
-        }
-      ]
+      "description": "One concise, independently assessable statement. Never include developer review decisions."
     },
     "impact": {
       "type": "object",

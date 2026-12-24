@@ -8,7 +8,7 @@ FlowLens (Bring Your Own AI) is an independently developed Jira Cloud applicatio
 
 - **Jira context:** FlowLens retrieves issue information, field definitions, and, when requested, permitted attachments using the signed-in user's Jira permissions to prepare investigation materials.
 - **Account and site identifiers:** FlowLens uses Atlassian account and site identifiers supplied by Forge to establish the current user and installation context. It derives hashed storage keys from these identifiers to associate saved preferences and strategies with the appropriate user and site.
-- **User-provided content:** Imported investigation reports, report edits, action statuses, custom strategies, custom instructions and appearance preferences may be stored. Reports may contain source code references, Jira information, or personal information included by the user or their AI tool.
+- **User-provided content:** Imported investigation reports, report edits, developer assessments and comments, custom strategies, custom instructions and appearance preferences may be stored. Reports may contain source code references, Jira information, or personal information included by the user or their AI tool.
 - **Report metadata:** FlowLens stores information needed to manage reports, such as their names, identifiers, import times, strategy references and revisions.
 
 FlowLens does not require users to create a separate FlowLens account or provide an AI service API key.

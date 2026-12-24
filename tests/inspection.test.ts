@@ -10,7 +10,7 @@ import { getInspectionAttachment, getInspectionIssue, type JiraInspectionApi } f
 import { renderJiraText } from '../src/jira_rich_text';
 import { quickUnderstandingInstructions } from '../static/app/src/inspection/context/quick_understanding';
 import { sharedInstructions } from '../static/app/src/inspection/context/shared';
-import { buildCopyContext, buildGeneralContext, buildInspectionMaterials, buildStrategyBuilderContext } from '../static/app/src/inspection/context_builder';
+import { buildCopyContext, buildGeneralContext, buildInspectionMaterials, buildStrategyBuilderContext, buildRefinementContext } from '../static/app/src/inspection/context_builder';
 import { collectAttachments, copyPrompt } from '../static/app/src/inspection/inspection_actions';
 import { buildInspectionPackage, type InspectionAttachment } from '../static/app/src/inspection/package_builder';
 import { mockInspection } from '../static/app/src/mockInspection';
@@ -366,13 +366,28 @@ test('Clipboard rejection returns selectable prompt text and issue failures stil
   await assert.rejects(copyPrompt(Promise.reject(new Error('Jira unavailable')), clipboard), /Jira unavailable/);
 });
 
-test('shared report instructions prescribe concise flexible statements and developer-owned action progress', async () => {
+test('shared report instructions prescribe concise flexible statements and developer-owned review decisions', async () => {
   const strategy = presetStrategies[0];
   const materials = buildInspectionMaterials(issue, await schema, undefined, undefined, strategy);
   assert.match(materials.instruction, /Research thoroughly; report concisely/);
-  assert.match(materials.instruction, /type "action"/);
-  assert.match(materials.instruction, /only the developer decides whether an action is done or rejected/);
+  assert.match(materials.instruction, /stable, unique id/);
+  assert.match(materials.instruction, /do not invent task checklists/);
   assert.match(buildStrategyBuilderContext(await schema, ''), /Research thoroughly; report concisely/);
   const manifest = JSON.parse(decoder.decode((await extract(buildInspectionPackage(materials).archive))['manifest.json']));
-  assert.equal(manifest.instructionVersion, 5);
+  assert.equal(manifest.instructionVersion, 6);
+});
+
+test('refinement prompt binds the report snapshot and assessments to its exact original strategy', async () => {
+  const strategy = presetStrategies[0];
+  const report = { ...mockInspection, strategyId: strategy.id };
+  const saved = { id: 'internal-report-id', revision: 'reviewed-snapshot', report,
+    assessments: [{ targetId: 'overview', decision: 'questioned' as const, comment: 'Confirm evidence ```' }] };
+  const prompt = buildRefinementContext(await schema, saved, issue, [strategy]);
+  assert.match(prompt, /reviewed-snapshot/);
+  assert.match(prompt, /Confirm evidence/);
+  assert.match(prompt, /questioned/);
+  assert.match(prompt, /unreviewed/);
+  assert.ok(prompt.includes(JSON.stringify(strategy, null, 2)));
+  assert.ok(!prompt.includes('internal-report-id'));
+  assert.throws(() => buildRefinementContext('{}', saved, issue, []), /original strategy is unavailable/);
 });

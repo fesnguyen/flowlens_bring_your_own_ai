@@ -11,7 +11,7 @@ FlowLens is one Forge app with a Jira Cloud issue panel, React Custom UI, a type
 | Boundary | Responsibility |
 |---|---|
 | Jira and Forge | `manifest.yml` declares the issue panel, UI resource, resolver, runtime, `read:jira-work` and `storage:app`. The resolver derives the current issue from trusted Forge context and reads Jira REST as the current user. |
-| React Custom UI | `static/app/src/` assembles and delivers the version 2 investigation request, manages the private strategy library, imports reports, retrieves saved investigations and displays expandable investigation cards and evidence. |
+| React Custom UI | `static/app/src/` assembles and delivers the version 3 investigation request, manages the private strategy library, imports reports, retrieves saved investigations and displays expandable investigation cards and evidence. |
 | Resolver and shared contracts | `src/index.ts` exposes the resolver. `src/definitions.ts` types the Bridge contract. The resolver owns authorization, report validation and storage operations. Shared types and validators live in `shared/`. |
 | Forge storage | Issue directory and report records use trusted site and stable issue identities. The strategy library is scoped to the user and site. Writes use revision checks. |
 
