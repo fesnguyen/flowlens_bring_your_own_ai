@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertCircle, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Network, Paperclip, Settings2, Sun, Trash2, Upload, X,
+  AlertCircle, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Copy, FoldVertical, UnfoldVertical, GitBranch, GitFork, LoaderCircle, MoreHorizontal, Moon, Network, Paperclip, Settings2, Sun, Trash2, Upload, X,
 } from 'lucide-react';
 import { defaultResearchMethod } from '../../../shared/research_methods';
 import { activePresetStrategies, presetStrategies, type PromptStrategy } from '../../../shared/strategy';
@@ -375,19 +375,21 @@ export default function App() {
                 </div>
               </aside>
               <div className="explorer-shell">
-                <section className="explorer-workspace" aria-label="Investigation Explorer">
-                  {selected.length ? <div className="explorer-heading">
-                    <h2>Investigation Explorer</h2>
-                    <div className="expansion-actions">
-                      <button type="button" className="button button-quiet" onClick={() => setExpansion({ open: true })}>Expand All</button>
-                      <button type="button" className="button button-quiet" onClick={() => setExpansion({ open: false })}>Collapse All</button>
-                      <button ref={diagramTrigger} type="button" className="button diagram-toggle" aria-expanded={showDiagrams}
-                        aria-pressed={showDiagrams} aria-controls={showDiagrams ? 'reference-diagram-panel' : undefined}
-                        onClick={() => setShowDiagrams(open => !open)}>
-                        <Network size={15} aria-hidden="true" /> {showDiagrams ? 'Hide diagrams' : 'Show diagrams'}
-                      </button>
-                    </div>
-                  </div> : <p className="panel-state">Select a saved investigation to open it.</p>}
+                <header className="explorer-heading">
+                  <h2>Investigation Explorer</h2>
+                  <div className="expansion-actions" role="group" aria-label="Explorer controls">
+                    <button type="button" className="button explorer-action" disabled={!selected.length} onClick={() => setExpansion({ open: true })}><UnfoldVertical size={15} aria-hidden="true"/> Expand All</button>
+                    <button type="button" className="button explorer-action" disabled={!selected.length} onClick={() => setExpansion({ open: false })}><FoldVertical size={15} aria-hidden="true"/> Collapse All</button>
+                    <button ref={diagramTrigger} type="button" className="button explorer-action diagram-toggle" disabled={!selected.length} aria-expanded={showDiagrams}
+                      aria-pressed={showDiagrams} aria-controls={showDiagrams ? 'reference-diagram-panel' : undefined}
+                      onClick={() => setShowDiagrams(open => !open)}>
+                      <Network size={15} aria-hidden="true" /> {showDiagrams ? 'Hide Diagram' : 'Show Diagram'}
+                    </button>
+                  </div>
+                </header>
+                <div className="explorer-content-shell">
+                <section className="explorer-workspace" aria-label="Investigation Explorer reports">
+                  {!selected.length && <p className="panel-state">Select a saved investigation to open it.</p>}
                   {flows.filter(flow => selected.includes(flow.id)).map(flow => {
                     const detail = details[flow.id];
                     if (detail?.saved) return (
@@ -417,6 +419,7 @@ export default function App() {
                   setShowDiagrams(false);
                   setDiagramNavigation({ reportId, primaryId, nodeId });
                 }} />}
+                </div>
               </div>
             </div>
           )}

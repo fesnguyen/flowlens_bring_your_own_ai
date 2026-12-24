@@ -19,27 +19,22 @@ function SourceDetails({ source }: { source: SourceReference }) {
 function BlockDetails({ block, cardKey, nodeId, fields, remove, review }: {
   block: ContentBlock; cardKey: string; nodeId: string; fields: Field[]; remove?: () => CardChanges; review?: React.ReactNode;
 }) {
-  const label = block.title ?? (block.type === 'note' || block.type === 'statement' ? undefined : block.type);
+  const isCode = block.type.toLowerCase() === 'code';
+  const label = block.title ?? (isCode ? 'Code' : block.type);
   const session = useCardSession();
-  return <div className={(block.type.toLowerCase() === 'code' ? 'node-content-block' : 'statement-block') + (session.active === cardKey ? ' card-editing' : '')}>
-    <EditableCard cardKey={cardKey} nodeId={nodeId} label={label ?? 'statement'} fields={fields} copyText={block.text} remove={remove} empty={values => !values[values.length - 1].trim()}
-      read={actions => block.type.toLowerCase() === 'code' ?
-    <details>
-      <summary><Markdown text={label ?? 'Code'} inline /></summary>
-      <div className="statement-line"><pre tabIndex={0}><code>{block.text}</code></pre>{actions}</div>
-    </details> : <>
-
-    <div className="statement-line">
-      <div className="statement-text">
-        {label && <p className="statement-label"><Markdown text={label} inline /></p>}
-        <Markdown text={block.text} />
-      </div>
-      {actions}
-    </div>
-    </>} />
+  return <div className={'statement-block' + (review ? ' reviewable-finding' : '') + (session.active === cardKey ? ' card-editing' : '')}>
+    <EditableCard cardKey={cardKey} nodeId={nodeId} label={label} fields={fields} copyText={block.text} remove={remove} empty={values => !values[values.length - 1].trim()}
+      read={actions => <>
+        <div className={'finding-card-header' + (review ? ' reviewable-card-header' : '')}>
+          <p className="statement-label"><Markdown text={label} inline /></p>
+          <div className="review-header-actions">{actions}{review}</div>
+        </div>
+        {isCode ? <details className="finding-code"><summary>View code</summary>
+          <pre tabIndex={0}><code>{block.text}</code></pre>
+        </details> : <div className="statement-text"><Markdown text={block.text}/></div>}
+      </>} />
     {block.status && <p className="finding-status">AI assessment: {block.status}</p>}
     {block.source && <SourceDetails source={block.source} />}
-    {review}
   </div>;
 }
 

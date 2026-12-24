@@ -170,8 +170,8 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
   }, [reviewFocus, expanded]);
 
   const renderReview = (targetId: string) => <ReviewControls key={targetId + JSON.stringify(targets.find(t => t.id === targetId)?.value)} targetId={targetId} assessment={assessments.find(a => a.targetId === targetId)}
-    disabled={disabled || Boolean(session.active)} onRefresh={onRefresh}
-    onSave={review => onSave({ id: saved.id, nodeId: null, revision: saved.revision, changes: { review } })}/>;
+    disabled={disabled || Boolean(session.active)} revision={saved.revision} onRefresh={onRefresh}
+    onSave={(review, revision) => onSave({ id: saved.id, nodeId: null, revision, changes: { review } })}/>;
 
   function card(node: InvestigationNode, primary: string, isPrimary = false) {
     const key = occurrence(primary, node.id);
@@ -199,14 +199,18 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
           ]}
           onStart={() => setExpanded(current => ({ ...current, [bodyKey]: true }))}
           read={actions => <>
-            <div className="node-card-header">
-              <Toggle name={'Details for ' + node.title} open={bodyOpen} onToggle={() => {
-                if (!bodyOpen) setActiveImpact(node.id);
-                toggle(bodyKey);
-              }}><strong><Markdown text={node.title} inline /></strong></Toggle>
-              <span className="review-node-count" title="Reviewed sections">{reviewed}/{nodeTargets.length} reviewed</span>
-              {impacted.has(node.id) && <span className="impact-label">Potential impact</span>}
-              {actions}
+            <div className="node-card-header reviewable-card-header">
+              <div className="node-header-title">
+                <Toggle name={'Details for ' + node.title} open={bodyOpen} onToggle={() => {
+                  if (!bodyOpen) setActiveImpact(node.id);
+                  toggle(bodyKey);
+                }}><strong><Markdown text={node.title} inline /></strong></Toggle>
+                <div className="node-header-meta">
+                  <span className="review-node-count" title="Reviewed sections">{reviewed}/{nodeTargets.length} reviewed</span>
+                  {impacted.has(node.id) && <span className="impact-label">Potential impact</span>}
+                </div>
+              </div>
+              <div className="review-header-actions">{actions}{renderReview(nodeTargetId(node.id))}</div>
             </div>
             <p className="card-description">{node.subheader ? <Markdown text={node.subheader} inline /> : <span className="description-missing">No description provided.</span>}</p>
           </>}
@@ -217,7 +221,6 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
               setActiveImpact(node.id);
               navigate(id, primary);
             }} />}
-          {bodyOpen && renderReview(nodeTargetId(node.id))}
         </div>
         {isPrimary && <span className="sr-only">Investigation target</span>}
       </article>
@@ -253,7 +256,6 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
           {saved.history.map((entry, index) => <button key={entry.id} className="button button-quiet" disabled={disabled} onClick={() => onCopyHistory(entry.id)}>Copy revision {index + 1} · {new Date(entry.archivedAt).toLocaleString()}</button>)}
         </details>}
       </div>
-      <ReviewProgress targets={targets} assessments={assessments} onNavigate={navigateReview}/>
       <EditableCard cardKey="overview" nodeId={null} label="report overview" copyText={'# ' + report.investigation.name + '\n\n' + report.investigation.summary}
         fields={[
           { label: 'Report title', title: true, value: report.investigation.name, path: ['investigation', 'name'] },
@@ -262,16 +264,16 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
         onStart={() => setExpanded(current => ({ ...current, report: true }))}
         read={actions => <>
           <header className="investigation-header">
-            <div className="report-title-row">
+            <div className="report-title-row reviewable-card-header">
               <h2><Toggle open={reportOpen} onToggle={() => toggle('report', true)}>{report.investigation.name}</Toggle></h2>
-              {actions}
-
+              <div className="review-header-actions">{actions}{renderReview(overviewTargetId)}</div>
             </div>
             <div className="report-attribution">
               <StrategyLabel id={attribution.strategyId ?? attribution.method ?? saved.report.strategyId} strategies={strategies}
                 history={history} name={attribution.strategyName ?? saved.strategyName} showMissing />
             </div>
           </header>
+          <ReviewProgress targets={targets} assessments={assessments} onNavigate={navigateReview}/>
           <div className="investigation-summary overview-summary" hidden={!reportOpen}>
             <ProseStatement text={report.investigation.summary}/>
             {(report.investigation.repository || report.investigation.revision) && <p className="report-origin">
@@ -282,10 +284,10 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
           </div>
         </>}
         edit={(fields, footer) => <><div className="report-title-row">{fields[0]}</div>
+          <ReviewProgress targets={targets} assessments={assessments} onNavigate={navigateReview}/>
           <div className="investigation-summary overview-summary">{fields[1]}{footer}</div></>} />
       <div className="investigation-body" hidden={!reportOpen}>
         <SummaryDetails report={report}/>
-        {renderReview(overviewTargetId)}
         {sections.map(({ primary, influencing, knowledge }) => {
           const key = occurrence(primary.id, primary.id);
           const sectionOpen = open(key, true);

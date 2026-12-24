@@ -26,7 +26,7 @@ Each content block is a concise, readable statement with a copy control that cop
 
 ## Action checklist
 
-Show a review progress bar and compact status markers for the overview, each unique node’s details, and each finding. Hover/focus reveals the target and comment; clicking opens and navigates to that target. Each target offers Accept, Question and Reject with an optional comment, Save review and Clear. Unreviewed is the initial state. Count reviewed targets, not accepted targets or completed tasks. Preserve confirmed decisions on failure and offer reload; disable review saves during card edits or other mutations.
+Show a grouped, color-coded review progress bar and compact status markers for the overview, each unique node’s details, and each finding. Hover/focus reveals the target summary, status and comment; clicking opens and navigates to that target. Place a status tag (Unreviewed, Accepted, Questioned or Rejected) in the top-right corner of each reviewable card. Clicking it opens a small dialog beside the tag with Accept, Question and Reject, an optional comment, Save and Discard. Successful Save and Discard dismiss the dialog; a previously reviewed target can be reset to Unreviewed. Unreviewed is the initial state. Count reviewed targets, not accepted targets or completed tasks. Preserve confirmed decisions on failure and offer reload; disable review saves during card edits or other mutations.
 
 ## Edit a card
 
