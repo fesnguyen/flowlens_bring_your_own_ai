@@ -131,6 +131,8 @@ export function useWorkspace(preview: boolean) {
   const selectedIds = useRef<string[]>([]);
   const initialized = useRef(false);
   const requests = useRef(new Map<string, symbol>());
+  const reportIds = useRef(new Set<string>());
+  const directoryRequest = useRef<symbol>();
   const [library, setLibrary] = useState<StrategyLibrary>();
   const [libraryError, setLibraryError] = useState<string>();
   const [libraryLoading, setLibraryLoading] = useState(true);
@@ -161,41 +163,69 @@ export function useWorkspace(preview: boolean) {
   const setSelection = useCallback((ids: string[]) => {
     selectedIds.current = ids;
     setSelected(ids);
-    for (const id of requests.current.keys()) {
-      if (!ids.includes(id)) requests.current.delete(id);
-    }
-    setDetails(current => Object.fromEntries(Object.entries(current).filter(([id]) => ids.includes(id))));
   }, []);
 
-  const loadFlow = useCallback(async (id: string, keepContent = false) => {
-    if (!api) return;
-    const request = Symbol();
+  // Selection only changes which cached reports are rendered. The directory owns cache lifetime.
+  const syncDirectory = useCallback((items: InvestigationSummary[]) => {
+    const available = new Set(items.map(item => item.id));
+    reportIds.current = available;
+    for (const id of requests.current.keys()) {
+      if (!available.has(id)) requests.current.delete(id);
+    }
+    setFlows(items);
+    setDetails(current => Object.fromEntries(Object.entries(current).filter(([id]) => available.has(id))));
+  }, []);
+
+  const fetchFlow = useCallback(async (id: string, keepContent = false, queued?: symbol) => {
+    if (!api || !reportIds.current.has(id)) return;
+    if (queued && requests.current.get(id) !== queued) return;
+    const request = queued ?? Symbol();
     requests.current.set(id, request);
     if (!keepContent) setDetails(current => ({ ...current, [id]: { id } }));
     try {
       const saved = unwrap(await api.getIssueFlow({ id }));
-      if (requests.current.get(id) === request) {
-        setDetails(current => ({ ...current, [id]: { id, saved } }));
-      }
+      if (requests.current.get(id) !== request) return;
+      setDetails(current => ({ ...current, [id]: { id, saved } }));
       return saved;
     } catch (error) {
+      if (requests.current.get(id) !== request) return;
       if (keepContent) throw error;
-      if (requests.current.get(id) === request) {
-        setDetails(current => ({ ...current, [id]: { id, error: errorMessage(error, 'Could not load this investigation.') } }));
-      }
+      setDetails(current => ({ ...current, [id]: { id, error: errorMessage(error, 'Could not load this investigation.') } }));
     }
   }, [api]);
+
+  const loadFlow = useCallback((id: string, keepContent = false) => fetchFlow(id, keepContent), [fetchFlow]);
+
+  // Eagerly queue every report, with bounded parallel reads to avoid flooding Forge.
+  // Queue tokens also prevent duplicate reads and invalidate stale results after removal or refresh.
+  const preloadReports = useCallback((ids: string[]) => {
+    const queue = ids.flatMap(id => {
+      if (requests.current.has(id)) return [];
+      const request = Symbol();
+      requests.current.set(id, request);
+      return [{ id, request }];
+    });
+    let cursor = 0;
+    async function worker() {
+      while (cursor < queue.length) {
+        const { id, request } = queue[cursor++];
+        await fetchFlow(id, false, request);
+      }
+    }
+    void Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
+  }, [fetchFlow]);
 
   function toggleFlow(id: string) {
     if (selectedIds.current.includes(id)) {
       setSelection(selectedIds.current.filter(item => item !== id));
     } else {
       setSelection([...selectedIds.current, id]);
-      void loadFlow(id);
     }
   }
 
   const reload = useCallback(async () => {
+    const request = Symbol();
+    directoryRequest.current = request;
     setLoading(true);
     setListError(undefined);
     setNotice(undefined);
@@ -203,26 +233,31 @@ export function useWorkspace(preview: boolean) {
       setConnectionAttempt(previous => previous + 1);
       return;
     }
+    requests.current.clear();
+    reportIds.current = new Set();
+    setDetails({});
     try {
       const next = unwrap(await api.listIssueFlows());
+      if (directoryRequest.current !== request) return;
       setIssueKey(next.issueKey);
-      setFlows(next.flows);
-      const available = new Set(next.flows.map(item => item.id));
+      syncDirectory(next.flows);
       const ids = initialized.current
-        ? selectedIds.current.filter(id => available.has(id))
+        ? selectedIds.current.filter(id => reportIds.current.has(id))
         : next.flows.slice(0, 1).map(item => item.id);
       initialized.current = true;
       setSelection(ids);
-      for (const id of ids) void loadFlow(id);
+      // Selected reports are fetched first, but the whole issue is preloaded.
+      preloadReports([...ids, ...next.flows.map(item => item.id).filter(id => !ids.includes(id))]);
     } catch (error) {
+      if (directoryRequest.current !== request) return;
       setIssueKey(undefined);
-      setFlows([]);
+      syncDirectory([]);
       setSelection([]);
       setListError(errorMessage(error, 'Could not load saved investigations. Try again.'));
     } finally {
-      setLoading(false);
+      if (directoryRequest.current === request) setLoading(false);
     }
-  }, [api, loadFlow, setSelection]);
+  }, [api, preloadReports, setSelection, syncDirectory]);
 
   const reloadLibrary = useCallback(async () => {
     if (!api) return;
@@ -300,7 +335,9 @@ export function useWorkspace(preview: boolean) {
         return;
       }
       const next = response.value;
-      setFlows(next.flows);
+      syncDirectory(next.flows);
+      requests.current.set(next.saved.id, Symbol());
+      preloadReports(next.flows.map(item => item.id));
       setSelection([...selectedIds.current, next.saved.id]);
       setDetails(current => ({ ...current, [next.saved.id]: { id: next.saved.id, saved: next.saved } }));
       setNotice({ message: 'Investigation saved to this issue.' });
@@ -346,8 +383,9 @@ export function useWorkspace(preview: boolean) {
     setNotice(undefined);
     try {
       const next = unwrap(await api.deleteIssueFlow({ id }));
-      setFlows(next);
-      setSelection(selectedIds.current.filter(selectedId => next.some(item => item.id === selectedId)));
+      syncDirectory(next);
+      preloadReports(next.map(item => item.id));
+      setSelection(selectedIds.current.filter(selectedId => reportIds.current.has(selectedId)));
       setNotice({ message: 'Investigation removed from this issue.' });
       return true;
     } catch (error) {
@@ -369,7 +407,7 @@ export function useWorkspace(preview: boolean) {
     try {
       const result = await api.saveInvestigationCard(args);
       if (result.ok) {
-        requests.current.delete(args.id);
+        requests.current.set(args.id, Symbol());
         setFlows(current => current.map(flow => flow.id === args.id ? summarizeInvestigation(result.value) : flow));
         setDetails(current => ({ ...current, [args.id]: { id: args.id, saved: result.value } }));
       }

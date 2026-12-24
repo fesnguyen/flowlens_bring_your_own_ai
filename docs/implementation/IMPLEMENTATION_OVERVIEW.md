@@ -47,7 +47,7 @@ Invalid imports leave saved investigations intact.
 
 ### 3.4. Investigation Explorer
 
-The frontend fetches selected reports and renders each as its own section. It groups influencing and knowledge nodes under primary targets using existing relationships. Shared nodes resolve to one content record within the report. The Explorer uses that record for each rendered occurrence. Render strategy-defined statement types using a common prose component, with dedicated literal-code and action renderers.
+The frontend preloads all saved reports when the issue opens, prioritizes selected reports, and renders only selected reports as separate sections. Selection does not invalidate cached content. It groups influencing and knowledge nodes under primary targets using existing relationships. Shared nodes resolve to one content record within the report. The Explorer uses that record for each rendered occurrence. Render strategy-defined statement types using a common prose component, with dedicated literal-code and action renderers.
 
 ### 3.5. Edit and retrieve
 

@@ -9,7 +9,7 @@
 1. Use **Import Report** to select a file. Validate it before opening the confirmation with an editable name prefilled from the JSON. Require a nonblank, trimmed name; show the expected unique name when it already exists. Read any strategy ID from the report itself.
 2. Serialize the report with only the chosen name substituted and preflight the serialized request with that report text. Retain raw-file preflight, mutation lock, trusted Jira scope, and full version 2 validation.
 3. Assign the saved ID and import timestamp in the storage path. Preserve the existing unique-name suffix rule and report-local IDs and links. Write report and sidebar metadata together under the existing directory guard.
-4. Return the updated list and saved detail after commit. Add the new ID to the Explorer selection. Reload the directory on later visits and fetch selected records on demand.
+4. Return the updated list and saved detail after commit. Add the new ID to the Explorer selection. Reload the directory on later visits and preload all records, prioritizing the selected reports. Keep confirmed details in memory independent of selection.
 5. Keep the existing compatibility handling, error feedback, and reload-before-retry flow for unconfirmed writes. An import retry after an uncertain result begins by checking the saved list.
 
 The preview uses the same parser and name allocation. Extend it to exercise metadata and multi-selection in memory.

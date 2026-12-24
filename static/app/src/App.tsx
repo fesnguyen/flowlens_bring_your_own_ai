@@ -387,22 +387,25 @@ export default function App() {
                         <Network size={15} aria-hidden="true" /> {showDiagrams ? 'Hide diagrams' : 'Show diagrams'}
                       </button>
                     </div>
-                  </div> : <p className="panel-state">Select a saved investigation to open it.</p>}
-                  {flows.filter(flow => selected.includes(flow.id)).map(flow => {
-                    const detail = details[flow.id];
-                    if (detail?.saved) return (
-                      <InvestigationExplorer key={flow.id} saved={detail.saved} strategies={availableStrategies} history={historicalStrategies} attribution={flow} disabled={Boolean(mutation)} expansion={expansion} navigation={diagramNavigation} onNavigationHandled={() => setDiagramNavigation(undefined)}
-                        onCopyReport={() => void workspace.copyReport(flow.id)}
-                        onSave={workspace.saveCard} onRefresh={() => workspace.loadFlow(flow.id, true)}
-                        onDirty={dirty => {
-                          if (dirty) dirtyReports.current.add(flow.id);
-                          else dirtyReports.current.delete(flow.id);
-                        }} />
-                    );
-                    return detail?.error
-                      ? <ErrorState key={flow.id} message={flow.name + ' · ' + detail.error} onRetry={() => void workspace.loadFlow(flow.id)} />
-                      : <LoadingState key={flow.id} message={'Loading ' + flow.name + '…'} />;
-                  })}
+                  </div> : null}
+                  <div className="explorer-reports">
+                    {!selected.length && <p className="panel-state">Select a saved investigation to open it.</p>}
+                    {flows.filter(flow => selected.includes(flow.id)).map(flow => {
+                      const detail = details[flow.id];
+                      if (detail?.saved) return (
+                        <InvestigationExplorer key={flow.id} saved={detail.saved} strategies={availableStrategies} history={historicalStrategies} attribution={flow} disabled={Boolean(mutation)} expansion={expansion} navigation={diagramNavigation} onNavigationHandled={() => setDiagramNavigation(undefined)}
+                          onCopyReport={() => void workspace.copyReport(flow.id)}
+                          onSave={workspace.saveCard} onRefresh={() => workspace.loadFlow(flow.id, true)}
+                          onDirty={dirty => {
+                            if (dirty) dirtyReports.current.add(flow.id);
+                            else dirtyReports.current.delete(flow.id);
+                          }} />
+                      );
+                      return detail?.error
+                        ? <ErrorState key={flow.id} message={flow.name + ' · ' + detail.error} onRetry={() => void workspace.loadFlow(flow.id)} />
+                        : <LoadingState key={flow.id} message={'Loading ' + flow.name + '…'} />;
+                    })}
+                  </div>
                 </section>
               {showDiagrams && selected.length > 0 && <ReferenceDiagramPanel
                 reports={flows.filter(flow => selected.includes(flow.id)).map(flow => ({
