@@ -607,7 +607,7 @@ textarea { min-height: 88px; resize: vertical; }
 .summary-details { padding-left: 0; }
 
 /* Portal dialogs stay outside the Explorer's clipping/scrolling surface. */
-.review-dialog { position: fixed; z-index: 35; visibility: hidden; width: min(326px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow: auto; padding: 13px; display: grid; gap: 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 32px color-mix(in srgb, var(--ink) 20%, transparent); font-size: 13px; line-height: 1.4; }
+.review-dialog { position: fixed; z-index: 35; visibility: hidden; width: 40vw; max-height: calc(100vh - 20px); overflow: auto; padding: 13px; display: grid; gap: 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 32px color-mix(in srgb, var(--ink) 20%, transparent); font-size: 13px; line-height: 1.4; }
 .review-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .review-dialog-heading h3 { font-size: 14px; font-weight: 650; }
 .review-current { font-size: 11px; color: var(--review-fg); background: var(--review-bg); border-radius: 4px; padding: 2px 6px; font-weight: 600; }
@@ -619,7 +619,7 @@ textarea { min-height: 88px; resize: vertical; }
 .review-choice:disabled { opacity: .55; cursor: not-allowed; }
 .review-dialog-comment { display: grid; gap: 5px; font-size: 12px; font-weight: 600; }
 .review-dialog-comment small { color: var(--muted); font-weight: 400; font-size: inherit; }
-.review-dialog-comment textarea { resize: vertical; min-height: 65px; width: 100%; font-size: 12px; font-weight: 400; padding: 8px; }
+.review-dialog-comment textarea { resize: vertical; min-height: 112px; width: 100%; font-size: 12px; font-weight: 400; padding: 8px; }
 .review-reset { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 11px; text-decoration: underline; }
 .review-reset:disabled { opacity: .5; }
 .review-dialog-footer { display: flex; justify-content: flex-end; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
