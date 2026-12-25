@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyCardChanges, type CardSave } from '../../../shared/card_edit';
-import { applyReview, carryAssessments, parseRefinement } from '../../../shared/review';
+import { applyReviewUpdates, maxReviewBatch, carryAssessments, parseRefinement, type ReviewUpdate } from '../../../shared/review';
 import { validateInspection } from '../../../shared/import_inspection';
 import schemaText from '../../../shared/flowlens.schema.json?raw';
 import { buildRefinementContext } from './inspection/context_builder';
@@ -19,6 +19,7 @@ import type { Investigation } from '../../../shared/inspection';
 import { reportToMarkdown } from './inspection/report_markdown';
 import { copyPrompt } from './inspection/inspection_actions';
 import { mockInspection, mockWorkspaceInspection } from './mockInspection';
+import { ReviewSyncQueue, type ReviewSyncState } from './review_sync';
 
 type WorkspaceApi = {
   [Key in Exclude<keyof ResolverDefinitions, 'getInspectionIssue' | 'getInspectionAttachment' | 'getCustomInstruction' | 'saveCustomInstruction' | 'getTheme' | 'saveTheme'>]:
@@ -72,8 +73,11 @@ function previewApi(): WorkspaceApi {
       const entry = savedReports.find(item => item.id === id);
       if (!entry || entry.revision !== revision) return { ok: false, message: 'Reload the saved investigation.', reload: true };
       try {
-        const report = changes.review ? entry.report : applyCardChanges(entry.report, nodeId, changes);
-        const assessments = changes.review ? applyReview(report, entry.assessments ?? [], changes.review) : carryAssessments(entry.report, report, entry.assessments ?? []);
+        const reviewing = changes.review !== undefined || changes.reviews !== undefined;
+        const updates = changes.reviews ?? (changes.review ? [changes.review] : []);
+        if (reviewing && (nodeId !== null || Object.keys(changes).length !== 1 || updates.length > maxReviewBatch)) throw new Error('Invalid review batch.');
+        const report = reviewing ? entry.report : applyCardChanges(entry.report, nodeId, changes);
+        const assessments = reviewing ? applyReviewUpdates(report, entry.assessments ?? [], updates) : carryAssessments(entry.report, report, entry.assessments ?? []);
         const saved = { ...entry, report, assessments, revision: String(nextKey++) };
         if (saved.report.investigation.name !== entry.report.investigation.name) saved.report = { ...saved.report, investigation: { ...saved.report.investigation, name: availableInvestigationName(saved.report.investigation.name, list().filter(flow => flow.id !== id)) } };
         savedReports = savedReports.map(item => item.id === id ? saved : item);
@@ -145,7 +149,7 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-/** Coordinate panel requests. Only confirmed mutations update the visible saved collection. */
+/** Coordinate panel requests. Review decisions use an optimistic, revision-checked background queue. */
 export function useWorkspace(preview: boolean) {
   const [api, setApi] = useState<WorkspaceApi>();
   const [connectionAttempt, setConnectionAttempt] = useState(0);
@@ -163,6 +167,17 @@ export function useWorkspace(preview: boolean) {
   const [libraryLoading, setLibraryLoading] = useState(true);
   const [mutation, setMutation] = useState<'import' | 'remove' | 'save' | 'copy-report'>();
   const lock = useRef(false);
+  const reviewQueues = useRef(new Map<string, ReviewSyncQueue>());
+  const [reviewSync, setReviewSync] = useState<Record<string, ReviewSyncState>>({});
+  useEffect(() => {
+    const protect = (event: BeforeUnloadEvent) => {
+      if (!reviewQueues.current.size) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', protect);
+    return () => window.removeEventListener('beforeunload', protect);
+  }, []);
   const [reportCopyFallback, setReportCopyFallback] = useState<string>();
   const [notice, setNotice] = useState<Notice>();
   useEffect(() => {
@@ -196,6 +211,12 @@ export function useWorkspace(preview: boolean) {
 
   const loadFlow = useCallback(async (id: string, keepContent = false) => {
     if (!api) return;
+    const pending = reviewQueues.current.get(id);
+    if (pending) {
+      const saved = pending.snapshot;
+      setDetails(current => ({ ...current, [id]: { id, saved } }));
+      return saved;
+    }
     const request = Symbol();
     requests.current.set(id, request);
     if (!keepContent) setDetails(current => ({ ...current, [id]: { id } }));
@@ -223,6 +244,10 @@ export function useWorkspace(preview: boolean) {
   }
 
   const reload = useCallback(async () => {
+    if (reviewQueues.current.size) {
+      setNotice({ message: 'Review changes are not yet synchronized. Retry or discard failed reviews before reloading.', error: true });
+      return;
+    }
     setLoading(true);
     setListError(undefined);
     setNotice(undefined);
@@ -341,7 +366,7 @@ export function useWorkspace(preview: boolean) {
   }
 
   async function copyReport(id: string) {
-    if (!api || lock.current) return;
+    if (!api || lock.current || pendingReviewBlocked(id)) return;
     lock.current = true;
     setMutation('copy-report');
     setNotice(undefined);
@@ -367,7 +392,7 @@ export function useWorkspace(preview: boolean) {
   }
 
   async function copyRefinement(id: string, revision: string) {
-    if (!api || lock.current) return;
+    if (!api || lock.current || pendingReviewBlocked(id)) return;
     lock.current = true; setMutation('copy-report'); setNotice(undefined); setReportCopyFallback(undefined);
     try {
       const prompt = (async () => {
@@ -389,7 +414,7 @@ export function useWorkspace(preview: boolean) {
   }
 
   async function importRefinement(id: string, revision: string, file: File) {
-    if (!api || lock.current) return;
+    if (!api || lock.current || pendingReviewBlocked(id)) return;
     lock.current = true; setMutation('import'); setNotice(undefined);
     try {
       if (file.size > maxImportPayloadBytes) throw new Error('The file exceeds 450 KB.');
@@ -421,7 +446,7 @@ export function useWorkspace(preview: boolean) {
   }
 
   async function removeFlow(id: string) {
-    if (!api || lock.current) return false;
+    if (!api || lock.current || pendingReviewBlocked(id)) return false;
     lock.current = true;
     setMutation('remove');
     setNotice(undefined);
@@ -443,8 +468,51 @@ export function useWorkspace(preview: boolean) {
     }
   }
 
+  function pendingReviewBlocked(id: string) {
+    if (!reviewQueues.current.has(id)) return false;
+    setNotice({ message: 'Synchronize pending reviews before changing or exporting this report.', error: true });
+    return true;
+  }
+
+  function queueReview(id: string, update: ReviewUpdate): boolean {
+    if (!api || lock.current) return false;
+    let queue = reviewQueues.current.get(id);
+    const saved = details[id]?.saved;
+    if (!queue && !saved) return false;
+    if (!queue) {
+      queue = new ReviewSyncQueue(saved!,
+        (revision, reviews) => api.saveInvestigationCard({ id, nodeId: null, revision, changes: { reviews } }),
+        async () => unwrap(await api.getIssueFlow({ id })),
+        (visible, state) => {
+          requests.current.delete(id);
+          if (!state) reviewQueues.current.delete(id);
+          setReviewSync(current => {
+            const next = { ...current };
+            if (state) next[id] = state;
+            else delete next[id];
+            return next;
+          });
+          if (selectedIds.current.includes(id)) setDetails(current => ({ ...current, [id]: { id, saved: visible } }));
+        });
+      reviewQueues.current.set(id, queue);
+    }
+    try {
+      queue.enqueue(update);
+      return true;
+    } catch (error) {
+      if (!queue.hasPending) reviewQueues.current.delete(id);
+      setNotice({ message: errorMessage(error, 'Invalid review.'), error: true });
+      return false;
+    }
+  }
+
+  async function discardReviews(id: string) {
+    if (!reviewQueues.current.get(id)?.discard()) return;
+    if (selectedIds.current.includes(id)) await loadFlow(id);
+  }
+
   async function saveCard(args: CardSave): Promise<WorkspaceResult<SavedInvestigation>> {
-    if (!api || lock.current) return { ok: false, message: 'Wait for the current operation to finish.' };
+    if (!api || lock.current || reviewQueues.current.has(args.id)) return { ok: false, message: 'Wait for pending changes to synchronize.' };
     lock.current = true;
     setMutation('save');
     try {
@@ -464,7 +532,8 @@ export function useWorkspace(preview: boolean) {
   }
 
   return {
-    issueKey, flows, details, selected, loading, listError, reload, toggleFlow, loadFlow, saveCard, library, libraryError,
+    issueKey, flows, details, selected, loading, listError, reload, toggleFlow, loadFlow, saveCard, queueReview, reviewSync,
+    retryReviews: (id: string) => reviewQueues.current.get(id)?.retry(), discardReviews, library, libraryError,
     libraryLoading, addStrategy, removeStrategy, mutation, notice, prepareImport, importReport, copyReport, copyRefinement, importRefinement, copyHistory, removeFlow, reportCopyFallback,
     dismissReportCopyFallback: () => setReportCopyFallback(undefined),
     retryLibrary: async () => {

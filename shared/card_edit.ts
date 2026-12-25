@@ -14,6 +14,7 @@ export type CardChanges = {
   executionScenarios?: string[];
   blocks?: { index?: number; title?: string; text: string; type?: string }[];
   review?: import('./review').ReviewUpdate;
+  reviews?: import('./review').ReviewUpdate[];
 };
 
 export type CardSave = { id: string; nodeId: string | null; revision: string; changes: CardChanges };

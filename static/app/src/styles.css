@@ -648,3 +648,23 @@ textarea { min-height: 88px; resize: vertical; }
 .review-preview-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
 .review-preview-heading .review-current { flex: none; }
 .review-preview-comment { padding-top: 6px; border-top: 1px solid var(--border); color: var(--muted); }
+
+/* Split review: one click accepts, the separate arrow opens feedback. */
+.review-tag.review-split { padding: 0; gap: 0; overflow: visible; }
+.review-split > button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 26px; border: 0; margin: 0; color: inherit; background: transparent; font: inherit; white-space: nowrap; }
+.review-split-main { padding: 3px 7px; border-radius: 4px 0 0 4px; }
+.review-split > .review-split-arrow { padding: 3px 5px; border-left: 1px solid var(--review-border); border-radius: 0 4px 4px 0; }
+.review-split > button:enabled:hover, .review-split-arrow[aria-expanded="true"] { background: color-mix(in srgb, var(--review-fg) 12%, var(--review-bg)); }
+.review-split > button:disabled { opacity: .55; cursor: not-allowed; }
+.review-split > button:focus-visible { position: relative; z-index: 1; outline-offset: 1px; }
+.review-dialog { width: min(calc(100vw - 20px), max(320px, 40vw)); container-type: inline-size; }
+.review-dialog-comment textarea { height: clamp(112px, 30cqw, 220px); min-height: 112px; }
+.review-choice { background: var(--review-bg); border-color: var(--review-border); }
+.review-choice:enabled:hover { border-color: var(--review-fg); background: color-mix(in srgb, var(--review-fg) 12%, var(--review-bg)); }
+.review-dialog-footer { justify-content: space-between; align-items: center; gap: 8px; }
+.review-dialog-footer .review-reset { min-height: 24px; padding: 3px 0; }
+.review-sync-status { display: grid; gap: 5px; margin: 8px 16px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: 12px; color: var(--muted); }
+.review-sync-line { display: flex; align-items: center; gap: 6px; }
+.review-sync-error { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--danger); }
+.review-sync-actions { display: flex; gap: 4px; }
+.review-sync-actions .button { font-size: 11px; min-height: 25px; }

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { applyReview, carryAssessments, parseRefinement } from '../shared/review';
+import { applyReviewUpdates, maxReviewBatch, carryAssessments, parseRefinement } from '../shared/review';
 import { applyCardChanges } from '../shared/card_edit';
 import { initialQuickUnderstandingMethod, isResearchMethod, researchMethods } from '../shared/research_methods';
 import {
@@ -223,9 +223,11 @@ export function investigationStorage(store: InvestigationStore) {
         }
         try {
           const previousName = saved.report.investigation.name;
-          if (changes && typeof changes === 'object' && 'review' in changes) {
-            if (Object.keys(changes).length !== 1) throw new Error('Submit review decisions separately from card edits.');
-            saved.assessments = applyReview(saved.report, saved.assessments ?? [], changes.review);
+          if (changes && typeof changes === 'object' && ('review' in changes || 'reviews' in changes)) {
+            if (nodeId !== null || Object.keys(changes).length !== 1) throw new Error('Submit review decisions separately from card edits.');
+            const updates = 'reviews' in changes ? changes.reviews : 'review' in changes ? [changes.review] : undefined;
+            if (!Array.isArray(updates) || updates.length > maxReviewBatch) throw new Error('Invalid review batch.');
+            saved.assessments = applyReviewUpdates(saved.report, saved.assessments ?? [], updates);
           } else {
             const previous = saved.report;
             saved.report = applyCardChanges(previous, nodeId, changes);

@@ -26,18 +26,30 @@ export function reviewTargets(report: Investigation): ReviewTarget[] {
     }),
   ];
 }
-export function applyReview(report: Investigation, assessments: readonly Assessment[], update: unknown): Assessment[] {
-  if (!update || typeof update !== 'object' || Array.isArray(update)) throw new Error('Select a valid review target.');
-  const { targetId, decision, comment } = update as ReviewUpdate;
-  if (Object.keys(update).some(k => !['targetId', 'decision', 'comment'].includes(k)) ||
-      !reviewTargets(report).some(t => t.id === targetId) ||
-      ![...reviewDecisions, 'unreviewed'].includes(decision) ||
-      (comment !== undefined && (typeof comment !== 'string' || comment.length > 4000))) {
-    throw new Error('Invalid review decision, target, or comment (maximum 4,000 characters).');
+export const maxReviewBatch = 12;
+
+/** Validate a set of distinct decisions in one pass before changing any assessment. */
+export function applyReviewUpdates(report: Investigation, assessments: readonly Assessment[], updates: unknown): Assessment[] {
+  if (!Array.isArray(updates) || !updates.length) throw new Error('Select valid review targets.');
+  const targets = new Set(reviewTargets(report).map(t => t.id));
+  const changed = new Set<string>();
+  const next: Assessment[] = [];
+  for (const update of updates) {
+    if (!update || typeof update !== 'object' || Array.isArray(update)) throw new Error('Select a valid review target.');
+    const { targetId, decision, comment } = update as ReviewUpdate;
+    if (Object.keys(update).some(k => !['targetId', 'decision', 'comment'].includes(k)) ||
+        !targets.has(targetId) || changed.has(targetId) ||
+        ![...reviewDecisions, 'unreviewed'].includes(decision) ||
+        (comment !== undefined && (typeof comment !== 'string' || comment.length > 4000))) {
+      throw new Error('Invalid review decision, target, or comment (maximum 4,000 characters).');
+    }
+    changed.add(targetId);
+    if (decision !== 'unreviewed') next.push({ targetId, decision, ...(comment?.trim() && { comment: comment.trim() }) });
   }
-  const next = assessments.filter(a => a.targetId !== targetId);
-  if (decision !== 'unreviewed') next.push({ targetId, decision, ...(comment?.trim() && { comment: comment.trim() }) });
-  return next;
+  return [...assessments.filter(a => !changed.has(a.targetId)), ...next];
+}
+export function applyReview(report: Investigation, assessments: readonly Assessment[], update: unknown): Assessment[] {
+  return applyReviewUpdates(report, assessments, [update]);
 }
 
 function canonical(value: unknown): string {

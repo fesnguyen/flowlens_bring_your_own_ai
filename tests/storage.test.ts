@@ -445,3 +445,30 @@ test('overview and nested text edits persist with unique directory names and pre
   const collision = await service.save(issue, second.saved.id, null, second.saved.revision, { textEdits: [{ path: ['investigation','name'], value: 'Changed report' }] });
   assert.equal(collision.report.investigation.name, 'Changed report (0)');
 });
+
+test('review batches commit once, reject invalid batches atomically, and keep revision guards', async () => {
+  const store = new TransactionStore();
+  const service = investigationStorage(store);
+  const report = analysis();
+  report.nodes[2].content = [{ id: 'batch-a', type: 'finding', text: 'First' }, { id: 'batch-b', type: 'finding', text: 'Second' }];
+  const { saved } = await service.import(issue, JSON.stringify(report));
+  const before = store.writes;
+  const next = await service.save(issue, saved.id, null, saved.revision, { reviews: [
+    { targetId: overviewTargetId, decision: 'accepted' },
+    { targetId: blockTargetId('batch-a'), decision: 'questioned', comment: 'Check source' },
+    { targetId: blockTargetId('batch-b'), decision: 'rejected' },
+  ] });
+  assert.equal(store.writes, before + 1);
+  assert.equal(next.assessments?.length, 3);
+  assert.deepEqual(next.report, saved.report);
+  await assert.rejects(service.save(issue, saved.id, null, next.revision, { reviews: [
+    { targetId: overviewTargetId, decision: 'unreviewed' },
+    { targetId: 'missing', decision: 'accepted' },
+  ] }), /Invalid review/);
+  await assert.rejects(service.save(issue, saved.id, null, saved.revision, { reviews: [
+    { targetId: overviewTargetId, decision: 'unreviewed' },
+  ] }), /changed in another tab/);
+  assert.equal(store.writes, before + 1);
+  const reloaded = await service.get(issue, saved.id);
+  assert.deepEqual(reloaded.assessments, next.assessments);
+});

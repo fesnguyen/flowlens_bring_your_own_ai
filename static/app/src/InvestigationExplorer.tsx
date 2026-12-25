@@ -79,6 +79,8 @@ type ExplorerProps = {
   onNavigationHandled: () => void;
   onDirty: (dirty: boolean) => void;
   onSave: SaveCard;
+  onReview: (update: import('../../../shared/review').ReviewUpdate) => boolean;
+  reviewPending: boolean;
   onCopyReport: () => void;
   onRefinePrompt: () => void;
   onRefineImport: (file: File) => void;
@@ -87,11 +89,11 @@ type ExplorerProps = {
   onRefresh: () => Promise<SavedInvestigation | undefined>;
 };
 export function InvestigationExplorer(props: ExplorerProps) {
-  return <CardEditSession saved={props.saved} disabled={props.disabled} onDirty={props.onDirty} onSave={props.onSave} onRefresh={props.onRefresh}>
+  return <CardEditSession saved={props.saved} disabled={props.disabled || props.reviewPending} onDirty={props.onDirty} onSave={props.onSave} onRefresh={props.onRefresh}>
     <Explorer {...props}/>
   </CardEditSession>;
 }
-function Explorer({ saved, strategies, history, attribution, disabled, expansion, navigation, onNavigationHandled, onSave, onRefresh, onCopyReport, onRefinePrompt, onRefineImport, onCopyHistory, refinementDisabled }: ExplorerProps) {
+function Explorer({ saved, strategies, history, attribution, disabled, expansion, navigation, onNavigationHandled, onReview, reviewPending, onCopyReport, onRefinePrompt, onRefineImport, onCopyHistory, refinementDisabled }: ExplorerProps) {
   const { report } = saved;
   const targets = useMemo(() => reviewTargets(report), [report]);
   const assessments = saved.assessments ?? [];
@@ -170,8 +172,7 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
   }, [reviewFocus, expanded]);
 
   const renderReview = (targetId: string) => <ReviewControls key={targetId + JSON.stringify(targets.find(t => t.id === targetId)?.value)} targetId={targetId} assessment={assessments.find(a => a.targetId === targetId)}
-    disabled={disabled || Boolean(session.active)} revision={saved.revision} onRefresh={onRefresh}
-    onSave={(review, revision) => onSave({ id: saved.id, nodeId: null, revision, changes: { review } })}/>;
+    disabled={disabled || Boolean(session.active)} onApply={onReview}/>;
 
   function card(node: InvestigationNode, primary: string, isPrimary = false) {
     const key = occurrence(primary, node.id);
@@ -247,10 +248,10 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
   return (
     <section className="investigation" ref={reportRoot} data-report-id={saved.id} tabIndex={-1}>
       <div className="report-copy-actions">
-        <button type="button" className="button button-quiet report-copy-button" disabled={disabled}
+        <button type="button" className="button button-quiet report-copy-button" disabled={disabled || reviewPending}
           title="Copy the latest saved report as Markdown" onClick={onCopyReport}><Copy size={16} aria-hidden="true"/> Copy Markdown report</button>
-        <button type="button" className="button button-quiet" disabled={disabled || refinementDisabled || Boolean(session.active)} onClick={onRefinePrompt}>Copy Refinement Prompt</button>
-        <button type="button" className="button button-quiet" disabled={disabled || Boolean(session.active)} onClick={() => revisionInput.current?.click()}>Import Revision</button>
+        <button type="button" className="button button-quiet" disabled={disabled || reviewPending || refinementDisabled || Boolean(session.active)} onClick={onRefinePrompt}>Copy Refinement Prompt</button>
+        <button type="button" className="button button-quiet" disabled={disabled || reviewPending || Boolean(session.active)} onClick={() => revisionInput.current?.click()}>Import Revision</button>
         <input ref={revisionInput} type="file" accept=".json,application/json" hidden onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) onRefineImport(file); }}/>
         {!!saved.history?.length && <details><summary>History ({saved.history.length})</summary>
           {saved.history.map((entry, index) => <button key={entry.id} className="button button-quiet" disabled={disabled} onClick={() => onCopyHistory(entry.id)}>Copy revision {index + 1} · {new Date(entry.archivedAt).toLocaleString()}</button>)}

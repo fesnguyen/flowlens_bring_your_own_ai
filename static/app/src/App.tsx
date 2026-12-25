@@ -77,7 +77,9 @@ export default function App() {
   const preview = window.self === window.top;
   const workspace = useWorkspace(preview);
   const appearance = useTheme(preview);
-  const { loading, listError, issueKey, details, selected, flows, library, mutation } = workspace;
+  const { loading, listError, issueKey, details, selected, flows, library, mutation, reviewSync } = workspace;
+  const syncEntries = Object.entries(reviewSync);
+  const pendingReviewCount = syncEntries.reduce((count, [, state]) => count + state.count, 0);
   const { busy, feedback, run, dismissFeedback } = useInspectionActions();
   const [strategyId, setStrategyId] = useState<string>(defaultResearchMethod);
   const [minimized, setMinimized] = useState(false);
@@ -265,6 +267,22 @@ export default function App() {
           <button className="button button-quiet" type="button" onClick={() => void workspace.retryLibrary()}>Retry</button>
         </div>
       )}
+      {syncEntries.length > 0 && <div className="review-sync-status" role="status">
+        <div className="review-sync-line">
+          <LoaderCircle size={15} aria-hidden="true"/>
+          <span>{pendingReviewCount} review {pendingReviewCount === 1 ? 'change' : 'changes'} not yet synchronized</span>
+        </div>
+        {syncEntries.filter(([, state]) => state.status === 'error').map(([id, state]) =>
+          <div key={id} className="review-sync-error" role="alert">
+            <span><strong>{flows.find(flow => flow.id === id)?.name ?? 'Investigation'}:</strong> {state.message}</span>
+            <div className="review-sync-actions">
+              <button type="button" className="button button-quiet" onClick={() => void workspace.retryReviews(id)}>Retry</button>
+              <button type="button" className="button button-quiet" onClick={async () => {
+                if (await ask({ title: 'Discard unsynchronized reviews?', message: 'These local review changes will be lost. The saved investigation will be reloaded.', confirmLabel: 'Discard' })) void workspace.discardReviews(id);
+              }}>Discard pending</button>
+            </div>
+          </div>)}
+      </div>}
       {activeNotice && (
         <div className={`feedback ${activeNotice.error ? 'feedback-error' : 'feedback-success'}`}
           role={activeNotice.error ? 'alert' : 'status'}>
@@ -399,6 +417,7 @@ export default function App() {
                         onRefineImport={async file => { if (await ask({ title: 'Import revised report?', message: 'The current reviewed report will be archived. Changed findings will require review again.', confirmLabel: 'Import revision' })) void workspace.importRefinement(flow.id, detail.saved!.revision, file); }}
                         onCopyHistory={revision => void workspace.copyHistory(flow.id, revision)}
                         refinementDisabled={Boolean(busy || workspace.libraryLoading)}
+                        onReview={update => workspace.queueReview(flow.id, update)} reviewPending={Boolean(reviewSync[flow.id])}
                         onSave={workspace.saveCard} onRefresh={() => workspace.loadFlow(flow.id, true)}
                         onDirty={dirty => {
                           if (dirty) dirtyReports.current.add(flow.id);

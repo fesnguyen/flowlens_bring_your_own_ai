@@ -2,8 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, CircleHelp, MessageSquare, Minus, X } from 'lucide-react';
 import type { Assessment, ReviewDecision, ReviewTarget, ReviewUpdate } from '../../../shared/review';
-import type { WorkspaceResult } from '../../../src/definitions';
-import type { SavedInvestigation } from '../../../shared/workspace';
 import { useConfirmation } from './Confirmation';
 
 const options = [
@@ -162,92 +160,72 @@ function useAnchoredPosition(open: boolean, trigger: React.RefObject<HTMLButtonE
       window.removeEventListener('resize', position);
       window.removeEventListener('scroll', position, true);
     };
-  }, [open, trigger, dialog, close]);
+  }); // Reposition on layout changes caused by optimistic progress and sync indicators.
 }
 
-export function ReviewControls({ targetId, assessment, disabled, revision, onSave, onRefresh }: {
-  targetId: string; assessment?: Assessment; disabled: boolean; revision: string;
-  onSave: (update: ReviewUpdate, revision: string) => Promise<WorkspaceResult<SavedInvestigation>>;
-  onRefresh: () => Promise<unknown>;
+export function ReviewControls({ targetId, assessment, disabled, onApply }: {
+  targetId: string; assessment?: Assessment; disabled: boolean;
+  onApply: (update: ReviewUpdate) => boolean;
 }) {
   const session = useReviewSession();
   const id = useId();
   const open = session.active === id;
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
-  const [decision, setDecision] = useState<ReviewDecision | 'unreviewed'>('unreviewed');
   const [comment, setComment] = useState('');
-  const [baseRevision, setBaseRevision] = useState(revision);
-  const [initial, setInitial] = useState<{ decision: ReviewDecision | 'unreviewed'; comment: string }>({ decision: 'unreviewed', comment: '' });
-  const [error, setError] = useState<{ message: string; reload?: boolean }>();
-  const [busy, setBusy] = useState(false);
-  const changed = decision !== initial.decision || comment !== initial.comment;
-  const blocked = disabled || busy || !!error?.reload;
+  const [initial, setInitial] = useState('');
   const close = useCallback(() => session.close(id), [session.close, id]);
-
   useAnchoredPosition(open, trigger, dialog, close);
   useEffect(() => () => session.close(id), [session.close, id]);
-  useEffect(() => { if (open) session.dirty(id, changed); }, [open, changed, id, session.dirty]);
+  useEffect(() => { if (open) session.dirty(id, comment !== initial); }, [open, comment, initial, id, session.dirty]);
   useEffect(() => {
-    if (open) (dialog.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ?? dialog.current?.querySelector<HTMLElement>('.review-choice'))?.focus({ preventScroll: true });
+    if (open) dialog.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true });
   }, [open]);
 
   function discard() { close(); trigger.current?.focus({ preventScroll: true }); }
-
-  async function begin() {
-    if (disabled || busy || open) return;
-    const next = { decision: assessment?.decision ?? 'unreviewed' as const, comment: assessment?.comment ?? '' };
-    setDecision(next.decision); setComment(next.comment); setInitial(next);
-    setError(undefined); setBaseRevision(revision);
-    await session.open(id);
+  function begin() {
+    if (disabled || open) return;
+    const next = assessment?.comment ?? '';
+    setComment(next); setInitial(next);
+    void session.open(id);
   }
-  async function save() {
-    if (blocked || !changed) return;
-    setBusy(true); setError(undefined);
-    try {
-      const result = await onSave({ targetId, decision, ...(decision !== 'unreviewed' && comment.trim() && { comment }) }, baseRevision);
-      if (!result.ok) setError(result);
-      else discard();
-    } catch { setError({ message: 'Could not confirm the assessment. Reload the report before retrying.', reload: true }); }
-    finally { setBusy(false); }
-  }
-  async function reload() {
-    setBusy(true);
-    try { await onRefresh(); discard(); }
-    catch { setError({ message: 'Could not reload the report.', reload: true }); }
-    finally { setBusy(false); }
+  function apply(decision: ReviewDecision | 'unreviewed', text = comment) {
+    if (disabled) return;
+    if (onApply({ targetId, decision, ...(decision !== 'unreviewed' && text.trim() && { comment: text }) })) discard();
   }
   const state = assessment?.decision ?? 'unreviewed';
-  const Icon = iconFor(assessment?.decision);
+  const Icon = assessment ? iconFor(assessment.decision) : Check;
   return <>
-    <button ref={trigger} type="button" className={'review-tag review-' + state}
-      data-review-target={targetId} aria-label={'Review: ' + labelFor(state)} title={assessment?.comment || 'Review this information'}
-      aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id + '-dialog' : undefined}
-      disabled={disabled || busy} onClick={() => void begin()}>
-      <Icon size={13} strokeWidth={2.5} aria-hidden="true"/><span>{labelFor(state)}</span>
-      {assessment?.comment && <MessageSquare size={11} aria-hidden="true"/>}<ChevronDown size={12} className="review-tag-chevron" aria-hidden="true"/>
-    </button>
+    <div className={'review-tag review-split review-' + (assessment ? state : 'accepted')}>
+      <button type="button" className="review-split-main" data-review-target={targetId}
+        aria-label={assessment ? 'Review: ' + labelFor(state) : 'Accept this information'}
+        title={assessment?.comment || (assessment ? 'Open review' : 'Accept without comment')}
+        disabled={disabled} onClick={() => assessment ? begin() : apply('accepted', '')}>
+        <Icon size={13} strokeWidth={2.5} aria-hidden="true"/><span>{assessment ? labelFor(state) : 'Accept'}</span>
+        {assessment?.comment && <MessageSquare size={11} aria-hidden="true"/>}
+      </button>
+      <button ref={trigger} type="button" className="review-split-arrow" title="More review options"
+        aria-label="More review options" aria-haspopup="dialog" aria-expanded={open}
+        aria-controls={open ? id + '-dialog' : undefined} disabled={disabled} onClick={begin}>
+        <ChevronDown size={13} aria-hidden="true"/>
+      </button>
+    </div>
     {open && createPortal(<div ref={dialog} id={id + '-dialog'} className="review-dialog" role="dialog" aria-labelledby={id + '-heading'}
-      onKeyDown={event => { if (event.key === 'Escape' && !busy) { event.stopPropagation(); discard(); } }}>
+      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); discard(); } }}>
       <div className="review-dialog-heading"><h3 id={id + '-heading'}>Review finding</h3><span className={'review-current review-' + state}>{labelFor(state)}</span></div>
-      <div role="group" aria-label="Review decision" className="review-dialog-options">
-        {options.map(({ value, label, icon: OptionIcon }) => <button key={value} type="button"
-          className={'review-choice review-' + value} aria-pressed={decision === value} disabled={blocked}
-          onClick={() => setDecision(value)}><OptionIcon size={16} aria-hidden="true"/>{label}</button>)}
-      </div>
       <label className="review-dialog-comment" htmlFor={id + '-comment'}><span>Comment <small>(optional)</small></span>
-        <textarea id={id + '-comment'} placeholder="Add feedback or a question…" value={comment} maxLength={4000} rows={3}
-          disabled={blocked} onChange={event => setComment(event.currentTarget.value)}/>
+        <textarea id={id + '-comment'} placeholder="Add feedback or a question…" value={comment} maxLength={4000} rows={4}
+          disabled={disabled} onChange={event => setComment(event.currentTarget.value)}/>
       </label>
-      {assessment && <button type="button" className="review-reset" disabled={blocked || decision === 'unreviewed'}
-        onClick={() => { setDecision('unreviewed'); setComment(''); }}>Reset to unreviewed</button>}
-      {error && <div role="alert" className="review-dialog-error">{error.message}
-        {error.reload && <button type="button" className="button button-quiet" disabled={busy || disabled} onClick={() => void reload()}>Reload &amp; discard draft</button>}
-      </div>}
+      <div role="group" aria-label="Apply review decision" className="review-dialog-options">
+        {options.map(({ value, label, icon: OptionIcon }) => <button key={value} type="button"
+          className={'review-choice review-' + value} disabled={disabled}
+          onClick={() => apply(value)}><OptionIcon size={16} aria-hidden="true"/>{label}</button>)}
+      </div>
       <div className="review-dialog-footer">
-        <button type="button" className="button" disabled={busy} onClick={discard}>Discard</button>
-        <button type="button" className="button button-primary" disabled={blocked || !changed || (decision === 'unreviewed' && !assessment)}
-          onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
+        <button type="button" className="review-reset" disabled={disabled || !assessment}
+          onClick={() => apply('unreviewed', '')}>Reset to unreviewed</button>
+        <button type="button" className="review-reset" onClick={discard}>Discard</button>
       </div>
     </div>, document.body)}
   </>;

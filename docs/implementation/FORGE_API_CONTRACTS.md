@@ -38,3 +38,5 @@ Workspace calls return `{ ok: true, value }` or `{ ok: false, message }`. A save
 
 - `refineIssueAnalysis({ id, revision, text })`: validate the AI response envelope and expected revision, archive the prior saved report plus review decisions, replace its report with the validated v3 revision, then return the saved investigation.
 - `getInvestigationHistory({ id, revision })`: resolve an archived snapshot only under the authorized current issue and selected investigation. Return it read-only for Markdown copy.
+
+Review batches use the existing `saveInvestigationCard` resolver with `nodeId: null` and `changes: { reviews: ReviewUpdate[] }`. Each request contains one to twelve distinct target IDs; validate the entire batch before the transaction. The legacy single `review` patch remains valid. Reject mixed text edits and review changes. The returned saved envelope advances the revision for the next queued batch.
