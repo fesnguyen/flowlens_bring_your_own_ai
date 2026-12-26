@@ -57,7 +57,9 @@ export class ReviewSyncQueue {
         this.reloadRequired = Boolean(result.reload);
         if (this.reloadRequired) this.attempted = new Map(batch.map(a => [a.targetId, a]));
       } else {
-        this.base = result.value;
+        // A revision-checked review write never modifies report content. Keep its identity
+        // stable so acknowledgement cannot rebuild cards or reset the user's position.
+        this.base = { ...result.value, report: this.base.report };
         this.attempted.clear();
         for (const item of batch) if (this.pending.get(item.targetId) === item) this.pending.delete(item.targetId);
       }
@@ -91,7 +93,7 @@ export class ReviewSyncQueue {
             throw new Error('A review changed in another tab. Discard pending reviews and reload to avoid overwriting it.');
           }
         }
-        this.base = latest;
+        this.base = { ...latest, report: this.base.report };
         this.attempted.clear();
         this.reloadRequired = false;
       }

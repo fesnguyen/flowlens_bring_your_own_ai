@@ -188,8 +188,8 @@ textarea { min-height: 88px; resize: vertical; }
   .import-confirmation-actions { grid-column: 1; justify-self: end; padding-top: 0; }
 }
 
-.workspace { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 400px; background: var(--workspace); border-radius: 0 0 10px 10px; }
-.flow-selector, .explorer-workspace { min-width: 0; max-height: max(420px, calc(100vh - 70px)); overflow-y: auto; padding: 16px; }
+.workspace { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 0; background: var(--workspace); border-radius: 0 0 10px 10px; }
+.flow-selector, .explorer-workspace { min-width: 0; max-height: none; overflow: visible; padding: 16px; }
 .flow-selector { border-right: 1px solid var(--border); }
 .flow-sidebar-heading, .explorer-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 34px; margin-bottom: 12px; }
 .flow-sidebar-heading { position: sticky; top: -16px; z-index: 2; background: var(--workspace); padding: 0 0 4px; }
@@ -303,7 +303,7 @@ textarea { min-height: 88px; resize: vertical; }
   .header-actions .secondary-action { display: none; }
   .workspace { grid-template-columns: minmax(0,1fr); }
   .flow-selector { max-height: none; overflow: visible; }
-  .explorer-workspace { max-height: clamp(420px, 70vh, 720px); overflow-y: auto; scroll-padding-top: 100px; }
+  .explorer-workspace { max-height: none; overflow: visible; }
   .flow-selector { padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--border); }
   .flow-sidebar-heading, .sidebar-body { display: none; }
   .sidebar-toggle { display: flex; width: 100%; text-align: left; justify-content: flex-start; padding: 4px 0; border: 0; background: transparent; font-weight: 600; }
@@ -382,7 +382,7 @@ textarea { min-height: 88px; resize: vertical; }
 .statement-block .finding-status { justify-self: start; }
 .review-node-count { flex: none; color: var(--muted); font-size: 11px; padding: 2px 5px; border-radius: 4px; background: var(--surface-subtle); }
 
-/* A separate scroll surface keeps reference diagrams anchored over the explorer. */
+/* Reference diagrams overlay the Explorer and retain their own bounded dialog surface. */
 .explorer-shell { position: relative; min-width: 0; }
 .reference-dialog {
   position: absolute; z-index: 5; top: 62px; right: 16px; width: 70%;
@@ -518,9 +518,10 @@ textarea { min-height: 88px; resize: vertical; }
 #root:has(.warning-dialog[open]) .flowlens { min-height: 240px; }
 @container (max-width: 440px) { .inline-description { margin-left: 0; } }
 
-/* Fixed Explorer toolbar: only the report body scrolls. */
-.explorer-shell { display: flex; flex-direction: column; min-height: 0; max-height: max(420px, calc(100vh - 70px)); }
-.explorer-heading { position: relative; top: auto; z-index: 4; flex: 0 0 auto; flex-wrap: wrap; margin: 0; padding: 11px 16px; gap: 8px 14px; background: var(--header); }
+/* Natural height: Jira owns page scrolling; the Explorer does not create a scroll container. */
+.explorer-shell { display: flex; flex-direction: column; min-height: 0; max-height: none; }
+.explorer-toolbar-shell { position: sticky; top: 0; z-index: 4; flex: 0 0 auto; }
+.explorer-heading { position: relative; top: auto; z-index: auto; flex: 0 0 auto; flex-wrap: wrap; margin: 0; padding: 11px 16px; gap: 8px 14px; background: var(--header); }
 .explorer-heading h2 { flex: 1 1 150px; white-space: nowrap; font-weight: 650; }
 .expansion-actions { flex: 0 1 auto; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .expansion-actions .explorer-action { min-height: 32px; padding: 5px 10px; font-size: 12px; border-color: var(--border); color: var(--ink); background: var(--surface); }
@@ -528,8 +529,8 @@ textarea { min-height: 88px; resize: vertical; }
 .expansion-actions .diagram-toggle { color: var(--link); }
 .expansion-actions .diagram-toggle[aria-pressed="true"] { background: var(--blue-soft); border-color: var(--selection-border); }
 .explorer-content-shell { display: flex; position: relative; flex: 1 1 auto; min-height: 0; min-width: 0; }
-.explorer-workspace { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; scroll-padding-block: 12px; padding: 12px 16px 16px; }
-.reference-dialog { top: 10px; max-height: min(calc(100% - 20px), 70vh); }
+.explorer-workspace { flex: 1 1 auto; min-height: 0; max-height: none; overflow: visible; padding: 12px 16px 16px; }
+.reference-dialog { top: calc(100% + 8px); max-height: min(70vh, 720px); }
 
 /* Review status uses a distinct accessible foreground, soft fill and progress color. */
 :root {
@@ -629,8 +630,7 @@ textarea { min-height: 88px; resize: vertical; }
 .review-dialog-error { font-size: 12px; padding: 7px 8px; background: var(--error-bg); color: var(--danger); border-radius: 5px; overflow-wrap: anywhere; }
 .review-dialog-error .button { margin-top: 4px; min-height: 24px; font-size: 11px; }
 @container (max-width: 799px) {
-  .explorer-shell { max-height: clamp(420px, 70vh, 720px); }
-  .reference-dialog { position: absolute; right: 8px; width: min(calc(100% - 16px), 620px); max-height: calc(100% - 20px); }
+  .reference-dialog { position: absolute; right: 8px; width: min(calc(100% - 16px), 620px); max-height: min(70vh, 720px); }
 }
 @container (max-width: 599px) {
   .explorer-heading { padding-inline: 10px; }
@@ -641,7 +641,7 @@ textarea { min-height: 88px; resize: vertical; }
   .review-progress { padding: 9px 10px; }
   .review-marker-groups { gap: 4px; }
   .review-header-actions { display: grid; justify-items: end; gap: 2px; }
-  .review-header-actions .review-tag { grid-row: 1; }
+  .review-header-actions .review-control { grid-row: 1; }
   .review-header-actions .card-header-actions { grid-row: 2; }
   .reviewable-card-header, .finding-card-header { gap: 6px; }
 }
@@ -674,12 +674,15 @@ textarea { min-height: 88px; resize: vertical; }
 :root[data-flowlens-theme="dark"] :is(.review-split, .review-choice).review-rejected { --review-border: #E77A8D; }
 .review-tag.review-split { font-size: 12px; font-weight: 700; min-height: 28px; }
 .review-split > button { min-height: 28px; }
-.review-split > .review-split-main { display: grid; grid-template-columns: 13px minmax(0, 1fr) 11px; width: 116px; text-align: left; justify-items: start; }
-.review-comment-slot { display: grid; place-items: center; width: 11px; height: 13px; }
+/* Reserve only the header action column, not the visible button. This prevents titles
+   and adjacent action icons from rewrapping when a label or spinner changes width. */
+.review-control { display: flex; justify-content: flex-end; min-inline-size: 162px; }
+.review-split > .review-split-main { display: inline-flex; width: auto; text-align: left; }
+.review-split-main > span { white-space: nowrap; }
 .review-choice { font-weight: 700; font-size: 13px; min-height: 36px; }
 .review-choice:enabled:hover { background: color-mix(in srgb, var(--review-bg) 88%, #000); border-color: var(--review-border); }
 
-/* Keep the slot mounted with identical dimensions before, during and after saving. */
+/* The sync segment exists only while saving or failed. */
 .review-sync-slot { display: inline-flex; flex: 0 0 20px; width: 20px; height: 28px; align-items: center; justify-content: center; color: var(--danger); }
 .review-split .review-sync-slot { color: inherit; }
 .review-sync-pending { display: grid; place-items: center; width: 20px; height: 28px; }
@@ -700,3 +703,6 @@ textarea { min-height: 88px; resize: vertical; }
 .card-description { font-size: 13px; line-height: 1.55; font-weight: 450; }
 .investigation-summary, .card-content, .summary-details, .statement-text { font-weight: 450; }
 .finding-card-header .statement-label, .node-content-block > summary { font-weight: 700; }
+
+.review-legend strong, .review-total-number { display: inline-block; min-inline-size: calc(var(--review-count-digits, 1) * 1ch); text-align: right; font-variant-numeric: tabular-nums; }
+.review-progress-total strong { min-inline-size: 7ch; text-align: center; }

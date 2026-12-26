@@ -388,6 +388,7 @@ export default function App() {
                 </div>
               </aside>
               <div className="explorer-shell">
+                <div className="explorer-toolbar-shell">
                 <header className="explorer-heading">
                   <h2>Investigation Explorer</h2>
                   <div className="expansion-actions" role="group" aria-label="Explorer controls">
@@ -400,6 +401,16 @@ export default function App() {
                     </button>
                   </div>
                 </header>
+              {showDiagrams && selected.length > 0 && <ReferenceDiagramPanel
+                reports={flows.filter(flow => selected.includes(flow.id)).map(flow => ({
+                  id: flow.id, name: flow.name, saved: details[flow.id]?.saved, error: details[flow.id]?.error,
+                }))}
+                onClose={() => { setShowDiagrams(false); diagramTrigger.current?.focus({ preventScroll: true }); }}
+                onNavigate={(reportId, primaryId, nodeId) => {
+                  setShowDiagrams(false);
+                  setDiagramNavigation({ reportId, primaryId, nodeId });
+                }} />}
+                </div>
                 <div className="explorer-content-shell">
                 <section className="explorer-workspace" aria-label="Investigation Explorer reports">
                   {!selected.length && <p className="panel-state">Select a saved investigation to open it.</p>}
@@ -425,15 +436,6 @@ export default function App() {
                       : <LoadingState key={flow.id} message={'Loading ' + flow.name + '…'} />;
                   })}
                 </section>
-              {showDiagrams && selected.length > 0 && <ReferenceDiagramPanel
-                reports={flows.filter(flow => selected.includes(flow.id)).map(flow => ({
-                  id: flow.id, name: flow.name, saved: details[flow.id]?.saved, error: details[flow.id]?.error,
-                }))}
-                onClose={() => { setShowDiagrams(false); diagramTrigger.current?.focus(); }}
-                onNavigate={(reportId, primaryId, nodeId) => {
-                  setShowDiagrams(false);
-                  setDiagramNavigation({ reportId, primaryId, nodeId });
-                }} />}
                 </div>
               </div>
             </div>

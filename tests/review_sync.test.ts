@@ -28,6 +28,7 @@ function deferred<T>() {
 
 test('reviews are immediate and coalesce before a background batch; newer intent survives an old response', async () => {
   let remote = fixture();
+  const stableReport = remote.report;
   let visible = remote;
   let state: ReviewSyncState | undefined;
   const calls: { revision: string; reviews: ReviewUpdate[] }[] = [];
@@ -47,8 +48,9 @@ test('reviews are immediate and coalesce before a background batch; newer intent
   assert.equal(calls[0].reviews.length, 2);
   queue.enqueue(questioned);
   assert.equal(visible.assessments?.find(a => a.targetId === 'overview')?.decision, 'questioned');
-  first.resolve({ ok: true, value: remote });
+  first.resolve({ ok: true, value: structuredClone(remote) });
   await inFlight;
+  assert.equal(visible.report, stableReport, "review acknowledgement keeps the report identity");
   assert.equal(visible.assessments?.find(a => a.targetId === 'overview')?.comment, 'Check evidence');
   assert.equal(state?.count, 1);
   assert.deepEqual(state?.targetIds, ['overview']);

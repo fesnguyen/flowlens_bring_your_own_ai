@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Check, ChevronDown, CircleHelp, LoaderCircle, MessageSquare, Minus, X } from 'lucide-react';
 import type { Assessment, ReviewDecision, ReviewTarget, ReviewUpdate } from '../../../shared/review';
@@ -27,10 +27,10 @@ export function ReviewProgress({ targets, assessments, onNavigate }: {
   const total = counts.reduce((sum, n) => sum + n, 0);
   const unreviewed = targets.length - total;
   const percent = Math.round(total / Math.max(1, targets.length) * 100);
-  return <section className="review-progress" aria-label="Review progress">
+  return <section className="review-progress" aria-label="Review progress" style={{ "--review-count-digits": String(targets.length).length } as CSSProperties}>
     <div className="review-progress-heading">
       <h3>Review progress</h3>
-      <div className="review-progress-total"><span>{total} of {targets.length} reviewed</span><strong>{percent}%</strong></div>
+      <div className="review-progress-total"><span><span className="review-total-number">{total}</span> of {targets.length} reviewed</span><strong>{percent}%</strong></div>
     </div>
     <div className="review-progress-track" role="progressbar" aria-label="Reviewed findings" aria-valuemin={0} aria-valuemax={targets.length} aria-valuenow={total}>
       {options.map((o, i) => counts[i] > 0 && <span key={o.value} className={'review-' + o.value} style={{ flex: counts[i] }} />)}
@@ -164,7 +164,7 @@ function useAnchoredPosition(open: boolean, trigger: React.RefObject<HTMLButtonE
   }); // Reposition on layout changes caused by optimistic progress and sync indicators.
 }
 
-/** Keep a fixed-width slot next to the decision. Only failed sync needs a clickable action. */
+/** Show sync feedback only while pending or failed. Only failed sync needs a clickable action. */
 export function ReviewSyncIndicator({ state, onRetry, onDiscard, label = 'Review sync' }: {
   state?: ReviewSyncState;
   onRetry: () => void;
@@ -188,6 +188,7 @@ export function ReviewSyncIndicator({ state, onRetry, onDiscard, label = 'Review
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, [open, failed, close]);
+  if (!state) return null;
   return <span className="review-sync-slot">
     {state?.status === 'saving' && <span className="review-sync-pending" role="status" title="Updating review…">
       <LoaderCircle size={13} aria-hidden="true"/><span className="sr-only">Updating review</span>
@@ -239,18 +240,18 @@ export function ReviewControls({ targetId, assessment, disabled, onApply, sync, 
   }
   function apply(decision: ReviewDecision | 'unreviewed', text = comment) {
     if (disabled) return;
-    if (onApply({ targetId, decision, ...(decision !== 'unreviewed' && text.trim() && { comment: text }) })) discard();
+    if (onApply({ targetId, decision, ...(decision !== 'unreviewed' && text.trim() && { comment: text }) }) && open) discard();
   }
   const state = assessment?.decision ?? 'unreviewed';
   const Icon = assessment ? iconFor(assessment.decision) : Check;
   return <>
-    <div className={'review-tag review-split review-' + state}>
+    <div className="review-control"><div className={'review-tag review-split review-' + state}>
       <button type="button" className="review-split-main" data-review-target={targetId}
         aria-label={assessment ? 'Review: ' + labelFor(state) : 'Accept this information'}
         title={assessment?.comment || (assessment ? 'Open review' : 'Accept without comment')}
         disabled={disabled} onClick={() => assessment ? begin() : apply('accepted', '')}>
         <Icon size={13} strokeWidth={2.5} aria-hidden="true"/><span>{assessment ? labelFor(state) : 'Accept'}</span>
-        <span className="review-comment-slot" aria-hidden="true">{assessment?.comment && <MessageSquare size={11}/>}</span>
+        {assessment?.comment && <MessageSquare size={11} aria-hidden="true"/>}
       </button>
       <ReviewSyncIndicator state={sync} onRetry={onRetry} onDiscard={onDiscard}/>
       <button ref={trigger} type="button" className="review-split-arrow" title="More review options"
@@ -258,7 +259,7 @@ export function ReviewControls({ targetId, assessment, disabled, onApply, sync, 
         aria-controls={open ? id + '-dialog' : undefined} disabled={disabled} onClick={begin}>
         <ChevronDown size={13} aria-hidden="true"/>
       </button>
-    </div>
+    </div></div>
     {open && createPortal(<div ref={dialog} id={id + '-dialog'} className="review-dialog" role="dialog" aria-labelledby={id + '-heading'}
       onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); discard(); } }}>
       <div className="review-dialog-heading"><h3 id={id + '-heading'}>Review finding</h3><span className={'review-current review-' + state}>{labelFor(state)}</span></div>
