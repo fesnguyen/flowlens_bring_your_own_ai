@@ -13,6 +13,7 @@ import { useInspectionActions, type InspectionAction } from './useInspectionActi
 import { useWorkspace } from './useWorkspace';
 import { useTheme } from './useTheme';
 import { Popover } from './Popover';
+import type { ReviewSyncState } from './review_sync';
 import { discardWarning, useConfirmation } from './Confirmation';
 
 const inspectionActions = [
@@ -20,7 +21,7 @@ const inspectionActions = [
   { action: 'export', label: 'Export prompt with attachments', compact: 'Export prompt with attachments', busy: 'Exporting…', icon: Paperclip },
 ] as const;
 
-function InvestigationRow({ flow, strategies, history, checked, disabled, onToggle, onRemove, onCopyReport }: {
+function InvestigationRow({ flow, strategies, history, checked, disabled, onToggle, onRemove, onCopyReport, sync, onRetryReviews, onDiscardReviews }: {
   flow: InvestigationSummary;
   strategies: PromptStrategy[];
   history: PromptStrategy[];
@@ -29,6 +30,9 @@ function InvestigationRow({ flow, strategies, history, checked, disabled, onTogg
   onToggle: () => void;
   onRemove: () => void;
   onCopyReport: () => void;
+  sync?: ReviewSyncState;
+  onRetryReviews: () => void;
+  onDiscardReviews: () => void;
 }) {
   const date = flow.importedAt && Number.isFinite(Date.parse(flow.importedAt))
     ? importDate.format(new Date(flow.importedAt))
@@ -44,8 +48,13 @@ function InvestigationRow({ flow, strategies, history, checked, disabled, onTogg
           <small>{date}</small>
         </span>
       </label>
-      <Popover label={'Actions for ' + flow.name} disabled={disabled} className="row-actions" trigger={<MoreHorizontal size={16} aria-hidden="true" />}>
+      <Popover label={'Actions for ' + flow.name} disabled={disabled} className="row-actions" trigger={sync?.status === 'error' ? <AlertCircle size={16} className="review-error-icon" aria-hidden="true"/> : <MoreHorizontal size={16} aria-hidden="true" />} >
         {close => <>
+          {sync?.status === 'error' && <>
+            <p className="review-row-error">{sync.message}</p>
+            <button type="button" className="menu-action" onClick={() => { close(); onRetryReviews(); }}>Retry pending reviews</button>
+            <button type="button" className="menu-action menu-danger" onClick={() => { close(); onDiscardReviews(); }}>Discard pending reviews</button>
+          </>}
           <button className="menu-action" type="button" onClick={() => { close(); onCopyReport(); }}>
             <Copy size={16} aria-hidden="true" /> Copy Markdown report
           </button>
@@ -78,8 +87,6 @@ export default function App() {
   const workspace = useWorkspace(preview);
   const appearance = useTheme(preview);
   const { loading, listError, issueKey, details, selected, flows, library, mutation, reviewSync } = workspace;
-  const syncEntries = Object.entries(reviewSync);
-  const pendingReviewCount = syncEntries.reduce((count, [, state]) => count + state.count, 0);
   const { busy, feedback, run, dismissFeedback } = useInspectionActions();
   const [strategyId, setStrategyId] = useState<string>(defaultResearchMethod);
   const [minimized, setMinimized] = useState(false);
@@ -145,6 +152,9 @@ export default function App() {
   }, []);
 
   const ask = useConfirmation();
+  async function discardPendingReviews(id: string) {
+    if (await ask({ title: 'Discard unsynchronized reviews?', message: 'These local review changes will be lost. The saved investigation will be reloaded.', confirmLabel: 'Discard' })) void workspace.discardReviews(id);
+  }
   async function confirmDiscard(id?: string) {
     const dirty = id === undefined ? dirtyReports.current.size : dirtyReports.current.has(id);
     return !dirty || await ask(discardWarning);
@@ -267,22 +277,6 @@ export default function App() {
           <button className="button button-quiet" type="button" onClick={() => void workspace.retryLibrary()}>Retry</button>
         </div>
       )}
-      {syncEntries.length > 0 && <div className="review-sync-status" role="status">
-        <div className="review-sync-line">
-          <LoaderCircle size={15} aria-hidden="true"/>
-          <span>{pendingReviewCount} review {pendingReviewCount === 1 ? 'change' : 'changes'} not yet synchronized</span>
-        </div>
-        {syncEntries.filter(([, state]) => state.status === 'error').map(([id, state]) =>
-          <div key={id} className="review-sync-error" role="alert">
-            <span><strong>{flows.find(flow => flow.id === id)?.name ?? 'Investigation'}:</strong> {state.message}</span>
-            <div className="review-sync-actions">
-              <button type="button" className="button button-quiet" onClick={() => void workspace.retryReviews(id)}>Retry</button>
-              <button type="button" className="button button-quiet" onClick={async () => {
-                if (await ask({ title: 'Discard unsynchronized reviews?', message: 'These local review changes will be lost. The saved investigation will be reloaded.', confirmLabel: 'Discard' })) void workspace.discardReviews(id);
-              }}>Discard pending</button>
-            </div>
-          </div>)}
-      </div>}
       {activeNotice && (
         <div className={`feedback ${activeNotice.error ? 'feedback-error' : 'feedback-success'}`}
           role={activeNotice.error ? 'alert' : 'status'}>
@@ -342,7 +336,7 @@ export default function App() {
                 history={historicalStrategies} name={flow.strategyName} />
               <small>{flow.importedAt && Number.isFinite(Date.parse(flow.importedAt))
                 ? importDate.format(new Date(flow.importedAt)) : 'Unknown import date'}</small>
-              <ChevronRight size={15} aria-hidden="true" />
+              {reviewSync[flow.id]?.status === 'error' ? <AlertCircle size={15} className="review-error-icon" aria-label="Review sync failed"/> : <ChevronRight size={15} aria-hidden="true" />}
             </button>
           </li>)}
         </ul>}
@@ -376,6 +370,7 @@ export default function App() {
                   <ul className="flow-list">
                     {flows.map(flow => (
                       <InvestigationRow key={flow.id} flow={flow} strategies={availableStrategies} history={historicalStrategies} checked={selected.includes(flow.id)}
+                        sync={reviewSync[flow.id]} onRetryReviews={() => void workspace.retryReviews(flow.id)} onDiscardReviews={() => void discardPendingReviews(flow.id)}
                         disabled={Boolean(mutation)} onToggle={async () => {
                           if (!selected.includes(flow.id) || await confirmDiscard(flow.id)) {
                             dirtyReports.current.delete(flow.id);
@@ -417,7 +412,8 @@ export default function App() {
                         onRefineImport={async file => { if (await ask({ title: 'Import revised report?', message: 'The current reviewed report will be archived. Changed findings will require review again.', confirmLabel: 'Import revision' })) void workspace.importRefinement(flow.id, detail.saved!.revision, file); }}
                         onCopyHistory={revision => void workspace.copyHistory(flow.id, revision)}
                         refinementDisabled={Boolean(busy || workspace.libraryLoading)}
-                        onReview={update => workspace.queueReview(flow.id, update)} reviewPending={Boolean(reviewSync[flow.id])}
+                        onReview={update => workspace.queueReview(flow.id, update)} reviewPending={Boolean(reviewSync[flow.id])} reviewSync={reviewSync[flow.id]}
+                        onRetryReviews={() => void workspace.retryReviews(flow.id)} onDiscardReviews={() => void discardPendingReviews(flow.id)}
                         onSave={workspace.saveCard} onRefresh={() => workspace.loadFlow(flow.id, true)}
                         onDirty={dirty => {
                           if (dirty) dirtyReports.current.add(flow.id);

@@ -2,7 +2,7 @@ import { applyReviewUpdates, maxReviewBatch, type ReviewUpdate } from '../../../
 import type { SavedInvestigation } from '../../../shared/workspace';
 import type { WorkspaceResult } from '../../../src/definitions';
 
-export type ReviewSyncState = { count: number; status: 'saving' | 'error'; message?: string };
+export type ReviewSyncState = { count: number; targetIds: string[]; status: 'saving' | 'error'; message?: string };
 type Send = (revision: string, reviews: ReviewUpdate[]) => Promise<WorkspaceResult<SavedInvestigation>>;
 type Publish = (saved: SavedInvestigation, state?: ReviewSyncState) => void;
 
@@ -31,7 +31,7 @@ export class ReviewSyncQueue {
   }
   private notify() {
     this.publish(this.snapshot, this.pending.size ? {
-      count: this.pending.size, status: this.error ? 'error' : 'saving', ...(this.error && { message: this.error }),
+      count: this.pending.size, targetIds: [...this.pending.keys()], status: this.error ? 'error' : 'saving', ...(this.error && { message: this.error }),
     } : undefined);
   }
   enqueue(update: ReviewUpdate) {

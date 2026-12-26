@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, CircleHelp, MessageSquare, Minus, X } from 'lucide-react';
+import { AlertCircle, Check, ChevronDown, CircleHelp, LoaderCircle, MessageSquare, Minus, X } from 'lucide-react';
 import type { Assessment, ReviewDecision, ReviewTarget, ReviewUpdate } from '../../../shared/review';
 import { useConfirmation } from './Confirmation';
+import type { ReviewSyncState } from './review_sync';
 
 const options = [
   { value: 'accepted', label: 'Accept', icon: Check },
@@ -163,9 +164,56 @@ function useAnchoredPosition(open: boolean, trigger: React.RefObject<HTMLButtonE
   }); // Reposition on layout changes caused by optimistic progress and sync indicators.
 }
 
-export function ReviewControls({ targetId, assessment, disabled, onApply }: {
+/** Keep a fixed-width slot next to the decision. Only failed sync needs a clickable action. */
+export function ReviewSyncIndicator({ state, onRetry, onDiscard, label = 'Review sync' }: {
+  state?: ReviewSyncState;
+  onRetry: () => void;
+  onDiscard: () => void;
+  label?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const failed = state?.status === 'error';
+  const close = useCallback(() => setOpen(false), []);
+  useAnchoredPosition(open && failed, trigger, dialog, close);
+  useEffect(() => { if (!failed) close(); }, [failed, close]);
+  useEffect(() => {
+    if (!open || !failed) return;
+    dialog.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+    function outside(event: PointerEvent) {
+      if (!dialog.current?.contains(event.target as Node) && !trigger.current?.contains(event.target as Node)) close();
+    }
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [open, failed, close]);
+  return <span className="review-sync-slot">
+    {state?.status === 'saving' && <span className="review-sync-pending" role="status" title="Updating review…">
+      <LoaderCircle size={13} aria-hidden="true"/><span className="sr-only">Updating review</span>
+    </span>}
+    {failed && <button ref={trigger} type="button" className="review-sync-failed"
+      aria-label={label + ': synchronization failed'} title={state.message || 'Review synchronization failed'}
+      aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined}
+      onClick={() => setOpen(value => !value)}><AlertCircle size={15} aria-hidden="true"/></button>}
+    {open && failed && createPortal(<div ref={dialog} id={id} className="review-sync-dialog" role="dialog" aria-label="Unsynchronized reviews"
+      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close(); trigger.current?.focus({ preventScroll: true }); } }}>
+      <strong>Review sync failed</strong>
+      <p>{state.message || 'Your review changes have not been saved.'}</p>
+      <div className="review-sync-actions">
+        <button type="button" className="button button-quiet" onClick={() => { close(); onDiscard(); }}>Discard pending</button>
+        <button type="button" className="button button-primary" onClick={() => { close(); onRetry(); }}>Retry</button>
+      </div>
+    </div>, document.body)}
+  </span>;
+}
+
+export function ReviewControls({ targetId, assessment, disabled, onApply, sync, onRetry, onDiscard }: {
   targetId: string; assessment?: Assessment; disabled: boolean;
   onApply: (update: ReviewUpdate) => boolean;
+  sync?: ReviewSyncState;
+  onRetry: () => void;
+  onDiscard: () => void;
 }) {
   const session = useReviewSession();
   const id = useId();
@@ -196,14 +244,15 @@ export function ReviewControls({ targetId, assessment, disabled, onApply }: {
   const state = assessment?.decision ?? 'unreviewed';
   const Icon = assessment ? iconFor(assessment.decision) : Check;
   return <>
-    <div className={'review-tag review-split review-' + (assessment ? state : 'accepted')}>
+    <div className={'review-tag review-split review-' + state}>
       <button type="button" className="review-split-main" data-review-target={targetId}
         aria-label={assessment ? 'Review: ' + labelFor(state) : 'Accept this information'}
         title={assessment?.comment || (assessment ? 'Open review' : 'Accept without comment')}
         disabled={disabled} onClick={() => assessment ? begin() : apply('accepted', '')}>
         <Icon size={13} strokeWidth={2.5} aria-hidden="true"/><span>{assessment ? labelFor(state) : 'Accept'}</span>
-        {assessment?.comment && <MessageSquare size={11} aria-hidden="true"/>}
+        <span className="review-comment-slot" aria-hidden="true">{assessment?.comment && <MessageSquare size={11}/>}</span>
       </button>
+      <ReviewSyncIndicator state={sync} onRetry={onRetry} onDiscard={onDiscard}/>
       <button ref={trigger} type="button" className="review-split-arrow" title="More review options"
         aria-label="More review options" aria-haspopup="dialog" aria-expanded={open}
         aria-controls={open ? id + '-dialog' : undefined} disabled={disabled} onClick={begin}>

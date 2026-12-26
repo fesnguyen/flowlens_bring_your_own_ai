@@ -41,6 +41,7 @@ test('reviews are immediate and coalesce before a background batch; newer intent
   queue.enqueue(accepted());
   queue.enqueue(accepted(nodeTargetId('n0')));
   assert.equal(visible.assessments?.length, 2);
+  assert.deepEqual(state?.targetIds, ['overview', nodeTargetId('n0')]);
   assert.equal(calls.length, 0);
   const inFlight = queue.flush();
   assert.equal(calls[0].reviews.length, 2);
@@ -50,6 +51,7 @@ test('reviews are immediate and coalesce before a background batch; newer intent
   await inFlight;
   assert.equal(visible.assessments?.find(a => a.targetId === 'overview')?.comment, 'Check evidence');
   assert.equal(state?.count, 1);
+  assert.deepEqual(state?.targetIds, ['overview']);
   await queue.flush();
   assert.equal(calls[1].revision, 'r1');
   assert.deepEqual(calls[1].reviews, [questioned]);
@@ -71,6 +73,7 @@ test('failed or uncertain writes retain local intent and retry safely against an
   queue.enqueue(accepted());
   await queue.flush();
   assert.equal(state?.status, 'error');
+  assert.deepEqual(state?.targetIds, ['overview']);
   queue.enqueue(questioned);
   assert.equal(visible.assessments?.[0]?.decision, 'questioned');
   await queue.retry();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ReviewControls, ReviewProgress } from './Review';
+import { ReviewControls, ReviewProgress, ReviewSyncIndicator } from './Review';
+import type { ReviewSyncState } from './review_sync';
 import { overviewTargetId, nodeTargetId, blockTargetId, reviewTargets, type ReviewTarget } from '../../../shared/review';
 import { BookOpen, ChevronDown, ChevronRight, Copy, Network, Target } from 'lucide-react';
 import type { Investigation, InvestigationNode } from '../../../shared/inspection';
@@ -81,6 +82,9 @@ type ExplorerProps = {
   onSave: SaveCard;
   onReview: (update: import('../../../shared/review').ReviewUpdate) => boolean;
   reviewPending: boolean;
+  reviewSync?: ReviewSyncState;
+  onRetryReviews: () => void;
+  onDiscardReviews: () => void;
   onCopyReport: () => void;
   onRefinePrompt: () => void;
   onRefineImport: (file: File) => void;
@@ -93,7 +97,7 @@ export function InvestigationExplorer(props: ExplorerProps) {
     <Explorer {...props}/>
   </CardEditSession>;
 }
-function Explorer({ saved, strategies, history, attribution, disabled, expansion, navigation, onNavigationHandled, onReview, reviewPending, onCopyReport, onRefinePrompt, onRefineImport, onCopyHistory, refinementDisabled }: ExplorerProps) {
+function Explorer({ saved, strategies, history, attribution, disabled, expansion, navigation, onNavigationHandled, onReview, reviewPending, reviewSync, onRetryReviews, onDiscardReviews, onCopyReport, onRefinePrompt, onRefineImport, onCopyHistory, refinementDisabled }: ExplorerProps) {
   const { report } = saved;
   const targets = useMemo(() => reviewTargets(report), [report]);
   const assessments = saved.assessments ?? [];
@@ -172,7 +176,8 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
   }, [reviewFocus, expanded]);
 
   const renderReview = (targetId: string) => <ReviewControls key={targetId + JSON.stringify(targets.find(t => t.id === targetId)?.value)} targetId={targetId} assessment={assessments.find(a => a.targetId === targetId)}
-    disabled={disabled || Boolean(session.active)} onApply={onReview}/>;
+    disabled={disabled || Boolean(session.active)} onApply={onReview}
+    sync={reviewSync?.targetIds.includes(targetId) ? reviewSync : undefined} onRetry={onRetryReviews} onDiscard={onDiscardReviews}/>;
 
   function card(node: InvestigationNode, primary: string, isPrimary = false) {
     const key = occurrence(primary, node.id);
@@ -256,6 +261,7 @@ function Explorer({ saved, strategies, history, attribution, disabled, expansion
         {!!saved.history?.length && <details><summary>History ({saved.history.length})</summary>
           {saved.history.map((entry, index) => <button key={entry.id} className="button button-quiet" disabled={disabled} onClick={() => onCopyHistory(entry.id)}>Copy revision {index + 1} · {new Date(entry.archivedAt).toLocaleString()}</button>)}
         </details>}
+        <ReviewSyncIndicator state={reviewSync?.status === 'error' ? reviewSync : undefined} onRetry={onRetryReviews} onDiscard={onDiscardReviews} label="Report review sync"/>
       </div>
       <EditableCard cardKey="overview" nodeId={null} label="report overview" copyText={'# ' + report.investigation.name + '\n\n' + report.investigation.summary}
         fields={[
