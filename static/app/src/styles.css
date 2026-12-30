@@ -706,3 +706,6 @@ textarea { min-height: 88px; resize: vertical; }
 
 .review-legend strong, .review-total-number { display: inline-block; min-inline-size: calc(var(--review-count-digits, 1) * 1ch); text-align: right; font-variant-numeric: tabular-nums; }
 .review-progress-total strong { min-inline-size: 7ch; text-align: center; }
+
+.report-detail-picker { flex: 0 0 auto; min-width: 0; max-width: 112px; min-height: 34px; padding: 5px 6px; border: 1px solid var(--border); border-radius: 7px; color: var(--ink); background: var(--surface); font-size: 13px; font-weight: 600; }
+.report-detail-picker:disabled { opacity: .55; cursor: not-allowed; }

@@ -9,6 +9,7 @@ import type { Investigation } from '../../../shared/inspection';
 import { InvestigationExplorer, type DiagramNavigation } from './InvestigationExplorer';
 import { ReferenceDiagramPanel } from './ReferenceDiagram';
 import { importDate, StrategyBuilderPanel, StrategyLabel, StrategyLibraryPanel, StrategyPicker } from './StrategyControls';
+import { defaultReportDetail, reportDetailLevels, type ReportDetail } from './inspection/context/report_detail';
 import { useInspectionActions, type InspectionAction } from './useInspectionActions';
 import { useWorkspace } from './useWorkspace';
 import { useTheme } from './useTheme';
@@ -88,6 +89,7 @@ export default function App() {
   const appearance = useTheme(preview);
   const { loading, listError, issueKey, details, selected, flows, library, mutation, reviewSync } = workspace;
   const { busy, feedback, run, dismissFeedback } = useInspectionActions();
+  const [reportDetail, setReportDetail] = useState<ReportDetail>(defaultReportDetail);
   const [strategyId, setStrategyId] = useState<string>(defaultResearchMethod);
   const [minimized, setMinimized] = useState(false);
   const [compactTarget, setCompactTarget] = useState<string>();
@@ -162,7 +164,7 @@ export default function App() {
 
   function prepare(action: InspectionAction, button: HTMLElement) {
     actionTrigger.current = button;
-    void run(action, strategy);
+    void run(action, strategy, reportDetail);
   }
 
   const activeNotice = workspace.notice;
@@ -178,6 +180,9 @@ export default function App() {
         <div className="header-actions" aria-label="Investigation actions">
           <div className="prompt-actions">
             <StrategyPicker strategies={availableStrategies} value={strategy.id} disabled={Boolean(busy)} onChange={setStrategyId} />
+            <select className="report-detail-picker" aria-label="Report detail" title="Report detail — controls report verbosity, not research depth" value={reportDetail} disabled={Boolean(busy)} onChange={event => setReportDetail(event.currentTarget.value as ReportDetail)}>
+              {reportDetailLevels.map(level => <option key={level} value={level}>{level[0]!.toUpperCase() + level.slice(1)}</option>)}
+            </select>
           {inspectionActions.map(({ action, label, compact, busy: busyLabel, icon: Icon }) => (
             <button key={action} type="button" className="button button-quiet secondary-action" aria-label={label} title={label}
               disabled={!canInspect} onClick={event => prepare(action, event.currentTarget)}>

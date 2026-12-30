@@ -4,6 +4,7 @@ import { reviewTargets } from '../../../../shared/review';
 import type { SavedInvestigation } from '../../../../shared/workspace';
 import type { Investigation } from '../../../../shared/inspection';
 import type { PromptStrategy } from '../../../../shared/strategy';
+import { defaultReportDetail, reportDetailInstructions, type ReportDetail } from './context/report_detail';
 import { sharedInstructions } from './context/shared';
 import { renderIssueContext, type InspectionIssueContext } from './issue_context';
 
@@ -48,6 +49,7 @@ export function buildInspectionMaterials(
   customInstruction?: string,
   method?: ResearchMethodId,
   strategy?: PromptStrategy,
+  detail: ReportDetail = defaultReportDetail,
 ): InspectionMaterials {
   let parsed: unknown;
 
@@ -69,7 +71,8 @@ export function buildInspectionMaterials(
       '# Selected Strategy',
       'Apply this methodology within the FlowLens rules above.',
       formatCodeBlock(strategy.instructions, 'markdown'),
-    ].join('\n\n') : buildGeneralContext(customInstruction, method),
+      reportDetailInstructions(detail),
+    ].join('\n\n') : [buildGeneralContext(customInstruction, method), reportDetailInstructions(detail)].join('\n\n'),
     ...(strategy && { strategyId: strategy.id }),
     issue: renderIssueContext(issue),
     schema: schemaText,

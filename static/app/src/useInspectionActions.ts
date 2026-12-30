@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import schemaText from '../../../shared/flowlens.schema.json?raw';
+import { defaultReportDetail, type ReportDetail } from './inspection/context/report_detail';
 import type { PromptStrategy } from '../../../shared/strategy';
 import type { ResolverDefinitions } from '../../../src/definitions';
 import { buildCopyContext, buildInspectionMaterials, buildStrategyBuilderContext } from './inspection/context_builder';
@@ -110,8 +111,8 @@ export function useInspectionActions() {
    *
    * @param action - 'copy' or 'export'.
    */
-  async function run(...request: [InspectionAction, PromptStrategy] | ['builder', StrategyBuilderRequest]) {
-    const [action, input] = request;
+  async function run(...request: [InspectionAction, PromptStrategy, ReportDetail?] | ['builder', StrategyBuilderRequest]) {
+    const [action, input, detail = defaultReportDetail] = request;
     // STEP 1: Ignore additional clicks while an action is already running.
     if (running.current) return;
 
@@ -187,7 +188,7 @@ export function useInspectionActions() {
         return {
           invoke,
           result,
-          materials: buildInspectionMaterials(result.issue, schemaText, undefined, undefined, input),
+          materials: buildInspectionMaterials(result.issue, schemaText, undefined, undefined, input, detail),
         };
       });
 
